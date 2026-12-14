@@ -292,7 +292,7 @@ def report(summaries: dict[str, dict[str, Any]], baseline: str = "s1") -> str:
     lines.append(f"n = {summaries[names[0]]['n']} answerable questions.")
     if baseline in summaries:
         for name in names:
-            if name != baseline:
+            if name != baseline and summaries[name]["n"]:
                 c = compare(summaries[baseline], summaries[name])
                 lines.append(
                     f"- {name} minus {baseline}: {c['difference']:+.3f} "
