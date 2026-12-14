@@ -171,7 +171,8 @@ def test_evaluate_resumes_and_stops_on_infrastructure_trouble(
 def test_tune_s3_ignores_questions_the_small_model_could_not_run() -> None:
     items = [
         QuestionItem(
-            id=f"dev-dat-00{n}", split="dev", category="data", question="How many orders are there?",
+            id=f"dev-dat-00{n}", split="dev", category="data",
+            question="How many orders are there?",
             status="approved", gold_sql="SELECT 1", gold_rows=[[1]],
         )
         for n in (1, 2, 3)
