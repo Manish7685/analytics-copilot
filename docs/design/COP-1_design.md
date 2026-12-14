@@ -76,6 +76,16 @@ The sandbox cannot write, so "risky" means exposure and spend, not damage:
 LangGraph `interrupt` saves the state; the approval endpoint resumes it. Evaluation runs use an
 auto-approve policy that logs every decision; the demo path is manual.
 
+**As built (COP-2).**
+- The result gate runs *after* the query and before anything is shown: the sandbox cannot write, and
+  checking returned values against the warehouse's ids also catches aliases, CTEs and concatenation.
+  Hashed or rewritten ids are not detected.
+- "Export" is a flag set by the planner; the budget gate sits before an escalation to Gemini.
+- Checkpoints are a local SQLite file and hold result rows, including a result that was later refused.
+- The planner sees only the question, never tool output. Retrieved passages and result cells reach
+  only the answer step, delimited as data, and citations are limited to retrieved ids.
+- The SQL model's SQLite is transpiled to DuckDB; `mcp-sql` returns the model's own text.
+
 ## 4. Routing strategies
 
 | ID | Strategy | Rule |

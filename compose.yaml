@@ -1,5 +1,5 @@
-# Local stack (design §2). COP-1: the three copilot services start empty. The released SQL and RAG
-# services join in COP-2 and the web UI in COP-5. Only the gateway is published, on loopback.
+# Local stack (design §2): the three copilot services. The released SQL and RAG services and the web
+# UI join in COP-5; until then run them on the host. Only the gateway is published, on loopback.
 x-service: &service
   restart: unless-stopped
   read_only: true
@@ -35,6 +35,8 @@ services:
     environment:
       PORT: "8101"
       MCP_ALLOWED_HOSTS: "mcp-sql:8101,127.0.0.1:8101"
+      COP_INTERNAL_TOKEN: ${COP_INTERNAL_TOKEN:?set COP_INTERNAL_TOKEN (16+ characters) in .env}
+      SQL_API_URL: ${SQL_API_URL:-http://host.docker.internal:8010}
     healthcheck:
       <<: *health
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8101/health', timeout=4)"]
@@ -48,6 +50,8 @@ services:
     environment:
       PORT: "8102"
       MCP_ALLOWED_HOSTS: "mcp-docs:8102,127.0.0.1:8102"
+      COP_INTERNAL_TOKEN: ${COP_INTERNAL_TOKEN:?set COP_INTERNAL_TOKEN (16+ characters) in .env}
+      RAG_API_URL: ${RAG_API_URL:-http://host.docker.internal:8000}
     healthcheck:
       <<: *health
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8102/health', timeout=4)"]

@@ -1,0 +1,13 @@
+[project]
+name = "copilot-common"
+version = "0.1.0"
+description = "Shared pieces of the copilot's services: bearer-token check between services."
+requires-python = ">=3.12,<3.13"
+dependencies = ["starlette>=1,<2"]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/copilot_common"]

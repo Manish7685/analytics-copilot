@@ -6,11 +6,13 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "copilot-common",
     "copilot-eval",
     "copilot-gateway",
     "copilot-llm",
     "copilot-mcp-docs",
     "copilot-mcp-sql",
+    "copilot-supervisor",
     "copilot-warehouse",
 ]
 
@@ -33,11 +35,13 @@ exclude-newer = "2026-11-30T00:00:00Z"
 members = ["packages/*", "apps/gateway", "services/*", "eval"]
 
 [tool.uv.sources]
+copilot-common = { workspace = true }
 copilot-eval = { workspace = true }
 copilot-gateway = { workspace = true }
 copilot-llm = { workspace = true }
 copilot-mcp-docs = { workspace = true }
 copilot-mcp-sql = { workspace = true }
+copilot-supervisor = { workspace = true }
 copilot-warehouse = { workspace = true }
 
 [tool.ruff]
@@ -57,6 +61,8 @@ strict = true
 files = [
     "packages/warehouse/src",
     "eval/src",
+    "packages/supervisor/src",
+    "packages/common/src",
     "packages/llm/src",
     "apps/gateway/src",
     "services/mcp-sql/src",
@@ -75,6 +81,8 @@ markers = [
 
 [tool.coverage.run]
 source = [
+    "copilot_common",
+    "copilot_supervisor",
     "copilot_warehouse",
     "copilot_eval",
     "copilot_gateway",

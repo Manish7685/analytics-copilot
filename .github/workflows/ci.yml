@@ -54,6 +54,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: A throwaway token for this run
+        run: echo "COP_INTERNAL_TOKEN=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - run: docker compose up -d --build --wait
       - run: curl -sf http://127.0.0.1:8080/v1/health
       - if: failure()

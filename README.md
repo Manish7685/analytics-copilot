@@ -4,8 +4,9 @@ Can a routed system (a small fine-tuned SQL model for routine queries, Gemini fo
 Gemini-only agent at a fraction of the cost? This project builds that system over MCP tools and
 measures it. It is under construction: **no results yet**. Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
 
-Built so far (COP-1): the Olist warehouse in DuckDB, the question-set tooling (drafting, gold-SQL
-checks, review sheet) and an empty three-service Compose stack.
+Built so far: the Olist warehouse in DuckDB and the question-set tooling (COP-1; the questions are not
+drafted yet); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
+checkpoints (COP-2). The supervisor is tested with stand-in models; it has not yet run with Gemini.
 
 ## Setup
 
@@ -15,7 +16,19 @@ Needs Python 3.12 (through [`uv`](https://docs.astral.sh/uv/)) and Docker.
 uv sync
 uv run python -m copilot_warehouse build   # downloads Olist (45 MB, no account) into data/
 uv run pytest
+cp .env.example .env                       # then set COP_INTERNAL_TOKEN
 docker compose up -d --build --wait        # gateway on http://127.0.0.1:8080/v1/health
+```
+
+## Ask a question (terminal)
+
+Run the released SQL API on port 8010 and RAG API on port 8000, set `COP_GEMINI_API_KEY` and
+`COP_INTERNAL_TOKEN`, then:
+
+```sh
+SQL_API_URL=http://127.0.0.1:8010 uv run python -m copilot_mcp_sql &
+uv run python -m copilot_mcp_docs &
+uv run python -m copilot_supervisor "How many orders were delivered in 2017?"
 ```
 
 ## Question set
