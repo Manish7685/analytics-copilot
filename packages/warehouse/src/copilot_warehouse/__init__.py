@@ -1,0 +1,1 @@
+"""Olist warehouse in DuckDB."""

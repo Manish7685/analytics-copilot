@@ -1,0 +1,13 @@
+[project]
+name = "copilot-mcp-docs"
+version = "0.1.0"
+description = "MCP server for documentation retrieval."
+requires-python = ">=3.12,<3.13"
+dependencies = ["mcp>=2.3,<3"]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/copilot_mcp_docs"]

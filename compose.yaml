@@ -1,0 +1,53 @@
+# Local stack (design §2). COP-1: the three copilot services start empty. The released SQL and RAG
+# services join in COP-2 and the web UI in COP-5. Only the gateway is published, on loopback.
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+
+services:
+  gateway:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {PACKAGE: copilot-gateway, MODULE: copilot_gateway}
+    environment:
+      PORT: "8080"
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/v1/health', timeout=4)"]
+
+  mcp-sql:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {PACKAGE: copilot-mcp-sql, MODULE: copilot_mcp_sql}
+    environment:
+      PORT: "8101"
+      MCP_ALLOWED_HOSTS: "mcp-sql:8101,127.0.0.1:8101"
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8101/health', timeout=4)"]
+
+  mcp-docs:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {PACKAGE: copilot-mcp-docs, MODULE: copilot_mcp_docs}
+    environment:
+      PORT: "8102"
+      MCP_ALLOWED_HOSTS: "mcp-docs:8102,127.0.0.1:8102"
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8102/health', timeout=4)"]

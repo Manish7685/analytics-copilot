@@ -1,0 +1,23 @@
+[project]
+name = "copilot-eval"
+version = "0.1.0"
+description = "Question set, gold answers and evaluation."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "copilot-llm",
+    "copilot-warehouse",
+    "httpx>=0.28,<1",
+    "pydantic>=2.12,<3",
+    "sqlglot>=30,<31",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/copilot_eval"]
+
+[tool.uv.sources]
+copilot-warehouse = { workspace = true }
+copilot-llm = { workspace = true }

@@ -1,0 +1,22 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+# Olist (CC BY-NC-SA 4.0) and anything built from it: never committed
+data/
+# Run state and outputs: committed explicitly, only when they are evidence
+results/
+var/
+# the owner's working review sheet; decisions live in questions.jsonl
+eval/questions/review.csv

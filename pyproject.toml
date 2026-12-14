@@ -1,0 +1,88 @@
+[project]
+name = "analytics-copilot"
+version = "0.1.0"
+description = "Cost-aware analytics copilot: routed SQL generation, MCP tools and human approval."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "copilot-eval",
+    "copilot-gateway",
+    "copilot-llm",
+    "copilot-mcp-docs",
+    "copilot-mcp-sql",
+    "copilot-warehouse",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<1",
+    "mypy>=1.18,<3",
+    "pre-commit>=4.3,<5",
+    "pytest>=8.4,<10",
+    "pytest-cov>=7,<8",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
+# Supply-chain guard: resolve only to releases at least two weeks old when added (2026-12-14).
+exclude-newer = "2026-11-30T00:00:00Z"
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/gateway", "services/*", "eval"]
+
+[tool.uv.sources]
+copilot-eval = { workspace = true }
+copilot-gateway = { workspace = true }
+copilot-llm = { workspace = true }
+copilot-mcp-docs = { workspace = true }
+copilot-mcp-sql = { workspace = true }
+copilot-warehouse = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PTH", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = [
+    "packages/warehouse/src",
+    "eval/src",
+    "packages/llm/src",
+    "apps/gateway/src",
+    "services/mcp-sql/src",
+    "services/mcp-docs/src",
+    "tests",
+]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "smoke: fast checks that a fresh clone installs and imports",
+    "olist: needs the built Olist warehouse (skipped when it is absent)",
+]
+
+[tool.coverage.run]
+source = [
+    "copilot_warehouse",
+    "copilot_eval",
+    "copilot_gateway",
+    "copilot_llm",
+    "copilot_mcp_sql",
+    "copilot_mcp_docs",
+]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
