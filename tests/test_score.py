@@ -20,6 +20,7 @@ from copilot_eval.score import (
     report,
     summarise,
     task_correct,
+    tune_s3,
 )
 from copilot_llm import LLMResult, QuotaExceeded
 from copilot_supervisor.graph import Settings
@@ -165,3 +166,26 @@ def test_evaluate_resumes_and_stops_on_infrastructure_trouble(
     assert [r["id"] for r in records] == ["dev-dat-001", "dev-dat-002"]
     assert summarise(items[:2], records, yes, Prices())["task_accuracy"] == 1.0
     assert [c["node"] for c in records[1]["calls"]] == ["plan", "generate"]  # no carry-over
+
+
+def test_tune_s3_ignores_questions_the_small_model_could_not_run() -> None:
+    items = [
+        QuestionItem(
+            id=f"dev-dat-00{n}", split="dev", category="data", question="How many orders are there?",
+            status="approved", gold_sql="SELECT 1", gold_rows=[[1]],
+        )
+        for n in (1, 2, 3)
+    ]  # fmt: skip
+
+    def run(n: int, value: int | None, **extra: Any) -> dict[str, Any]:
+        result = None if value is None else {"rows": [[value]]}
+        status = "failed" if value is None else "answered"
+        return {"id": f"dev-dat-00{n}", "status": status, "result": result, **extra}
+
+    small = [run(1, 1), run(2, 0), run(3, None)]
+    gemini = [run(1, 0), run(2, 1), run(3, 1)]
+    confident = [run(n, 1, confidence=c) for n, c in ((1, 1.0), (2, 0.5), (3, 0.0))]
+    tuned = tune_s3(items, small, gemini, confident)
+    assert tuned["questions"] == 2  # q3 escalates at any threshold
+    assert tuned["threshold"] == 1.0  # keeps q1 (small is right), escalates q2
+    assert {"threshold": 1.0, "correct": 2, "escalated": 1} in tuned["candidates"]

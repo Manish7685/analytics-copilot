@@ -1,4 +1,4 @@
-"""``python -m copilot_eval draft | export | apply | verify | status | freeze | run | score``."""
+"""The question-set and evaluation commands (``python -m copilot_eval <command>``)."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ from copilot_eval.evaluate import InfrastructureError, evaluate, load_runs
 from copilot_eval.gold import verify_gold
 from copilot_eval.items import QuestionItem, load_items, missing_counts, save_items
 from copilot_eval.review import apply_sheet, export_sheet, freeze, test_split_hash
-from copilot_eval.score import Prices, llm_judge, report, summarise
+from copilot_eval.score import Prices, llm_judge, report, summarise, tune_s3
 
-COMMANDS = ("draft", "export", "apply", "verify", "status", "freeze", "run", "score")
+COMMANDS = ("draft", "export", "apply", "verify", "status", "freeze", "run", "tune", "score")
 STRATEGIES = ("s1", "s2", "s3", "s4")
 
 
@@ -40,8 +40,35 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--strategy", choices=STRATEGIES)
     parser.add_argument("--split", choices=["dev", "test", "adversarial"], default="dev")
     parser.add_argument("--runs", type=Path, default=Path("results/runs"))
-    parser.add_argument("--s3-threshold", type=float, default=0.5)
+    parser.add_argument("--s3-threshold", type=float, help="default: the tuned value")
     return parser
+
+
+def _threshold_file(args: argparse.Namespace) -> Path:
+    return Path(args.items).with_name("s3_threshold.json")
+
+
+def _s3_threshold(args: argparse.Namespace) -> float | None:
+    """The given value, else the tuned one; on the test split S3 refuses to run untuned."""
+    if args.s3_threshold is not None:
+        return float(args.s3_threshold)
+    tuned = _threshold_file(args)
+    if tuned.is_file():
+        return float(json.loads(tuned.read_text(encoding="utf-8"))["threshold"])
+    return None if args.split == "test" and args.strategy == "s3" else 0.5
+
+
+def _tune(args: argparse.Namespace, items: list[QuestionItem]) -> int:
+    runs = {n: load_runs(args.runs / "dev" / f"{n}.jsonl") for n in ("s1", "s2", "s3")}
+    if not all(runs.values()):
+        print("tune needs the dev runs of s1, s2 and s3")
+        return 1
+    dev = [i for i in items if i.split == "dev"]
+    tuned = tune_s3(dev, runs["s2"], runs["s1"], runs["s3"])
+    text = json.dumps(tuned, indent=2) + "\n"
+    _threshold_file(args).write_text(text, encoding="utf-8", newline="\n")
+    print(text)
+    return 0
 
 
 def _run(args: argparse.Namespace, items: list[QuestionItem]) -> int:
@@ -53,12 +80,16 @@ def _run(args: argparse.Namespace, items: list[QuestionItem]) -> int:
         if json.loads(freeze_file.read_text())["test_sha256"] != test_split_hash(items):
             print("the test split changed since it was frozen")
             return 1
+    threshold = _s3_threshold(args)
+    if threshold is None:
+        print("S3 has no tuned threshold yet (`tune` on the dev runs first)")
+        return 1
     tools = McpTools(
         os.environ.get("MCP_SQL_URL", "http://127.0.0.1:8101/mcp"),
         os.environ.get("MCP_DOCS_URL", "http://127.0.0.1:8102/mcp"),
         os.environ.get("COP_INTERNAL_TOKEN"),
     )
-    settings = Settings(args.db, strategy=args.strategy, s3_threshold=args.s3_threshold)
+    settings = Settings(args.db, strategy=args.strategy, s3_threshold=threshold)
     path = args.runs / args.split / f"{args.strategy}.jsonl"
     try:
         ran = asyncio.run(evaluate(items, _llm(), tools, settings, path, args.split))
@@ -96,6 +127,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.strategy:
             parser.error("run needs --strategy")
         return _run(args, items)
+    if args.command == "tune":
+        return _tune(args, items)
     if args.command == "score":
         return _score(args, items)
     if args.command == "verify":

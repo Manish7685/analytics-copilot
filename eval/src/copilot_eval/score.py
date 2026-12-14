@@ -223,6 +223,37 @@ def best_threshold(
     return max(candidates, key=rank)
 
 
+def tune_s3(
+    items: Sequence[QuestionItem],
+    small: Sequence[dict[str, Any]],
+    gemini: Sequence[dict[str, Any]],
+    confident: Sequence[dict[str, Any]],
+) -> dict[str, Any]:
+    """S3's threshold from the stored dev runs of S2 (small), S1 (Gemini) and S3 (confidence).
+
+    Only questions where the small model returned a result count: S3 hands its failures to Gemini
+    at any threshold. SQL correctness is used, since the threshold only chooses who writes SQL.
+    """
+    s2, s1, s3 = ({r["id"]: r for r in runs} for runs in (small, gemini, confident))
+    used = [i for i in items if i.gold_sql and i.status == "approved" and s2[i.id].get("result")]
+    confidence = [float(s3[i.id]["confidence"]) for i in used]
+    small_right = [sql_correct(i, s2[i.id]) for i in used]
+    gemini_right = [sql_correct(i, s1[i.id]) for i in used]
+    threshold = best_threshold(confidence, small_right, gemini_right)
+    table = [
+        {
+            "threshold": t,
+            "correct": sum(
+                g if c < t else s
+                for c, s, g in zip(confidence, small_right, gemini_right, strict=True)
+            ),
+            "escalated": sum(c < t for c in confidence),
+        }
+        for t in sorted({0.0, 1.01, *confidence})
+    ]
+    return {"threshold": threshold, "questions": len(used), "candidates": table}
+
+
 ROWS = (
     ("task_accuracy", "Task accuracy", ".3f"),
     ("sql_execution_accuracy", "SQL execution accuracy", ".3f"),

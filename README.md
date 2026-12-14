@@ -50,6 +50,7 @@ With both MCP servers running (above) and a reviewed question set:
 
 ```sh
 uv run python -m copilot_eval run --strategy s1 --split dev   # s1 to s4; resumable
+uv run python -m copilot_eval tune                            # S3 threshold from the s1-s3 dev runs
 uv run python -m copilot_eval score --split dev               # report.md from the stored runs
 ```
 
