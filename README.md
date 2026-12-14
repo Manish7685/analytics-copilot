@@ -4,10 +4,10 @@ Can a routed system (a small fine-tuned SQL model for routine queries, Gemini fo
 Gemini-only agent at a fraction of the cost? This project builds that system over MCP tools and
 measures it. It is under construction: **no results yet**. Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
 
-Built so far: the Olist warehouse in DuckDB and the question-set tooling (COP-1; 160 questions are drafted
-and await review); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
-checkpoints (COP-2). The supervisor has been spot-checked live with Gemini and the docs service (S1); the small-model
-path has not been run live, and nothing is measured yet.
+Built so far: the Olist warehouse in DuckDB and the question-set tooling (COP-1; the question set is reviewed except
+for 4 test replacements); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
+checkpoints (COP-2); the routing strategies and evaluation harness (COP-3). All four strategies have had one
+development run, used only to find faults in the harness and tune; there are no reportable results yet.
 
 ## Setup
 
@@ -53,7 +53,7 @@ uv run python -m copilot_eval run --strategy s1 --split dev   # s1 to s4; resuma
 uv run python -m copilot_eval score --split dev               # report.md from the stored runs
 ```
 
-No evaluation has been run yet.
+Only development runs so far; the test split is not frozen and nothing has run on it.
 
 ## Data licence
 
