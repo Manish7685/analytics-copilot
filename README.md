@@ -43,6 +43,17 @@ uv run python -m copilot_eval verify    # gold SQL still gives the stored answer
 uv run python -m copilot_eval freeze    # hash the test split once all are reviewed
 ```
 
+## Evaluation
+
+With both MCP servers running (above) and a reviewed question set:
+
+```sh
+uv run python -m copilot_eval run --strategy s1 --split dev   # s1 to s4; resumable
+uv run python -m copilot_eval score --split dev               # report.md from the stored runs
+```
+
+No evaluation has been run yet.
+
 ## Data licence
 
 The [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) is

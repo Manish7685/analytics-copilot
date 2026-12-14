@@ -1,38 +1,115 @@
-"""``python -m copilot_eval draft | export | apply | verify | status | freeze``."""
+"""``python -m copilot_eval draft | export | apply | verify | status | freeze | run | score``."""
 
 from __future__ import annotations
 
 import argparse
+import asyncio
+import json
 import os
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
 from copilot_llm import GeminiClient, QuotaExceeded
+from copilot_supervisor.graph import Settings
+from copilot_supervisor.tools import McpTools
 from copilot_warehouse.db import connect_readonly
 
 from copilot_eval.draft import DocsSearch, draft_all
+from copilot_eval.evaluate import InfrastructureError, evaluate, load_runs
 from copilot_eval.gold import verify_gold
 from copilot_eval.items import QuestionItem, load_items, missing_counts, save_items
-from copilot_eval.review import apply_sheet, export_sheet, freeze
+from copilot_eval.review import apply_sheet, export_sheet, freeze, test_split_hash
+from copilot_eval.score import Prices, llm_judge, report, summarise
+
+COMMANDS = ("draft", "export", "apply", "verify", "status", "freeze", "run", "score")
+STRATEGIES = ("s1", "s2", "s3", "s4")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _llm() -> GeminiClient:
+    return GeminiClient(os.environ.get("COP_GEMINI_API_KEY"), cache_dir=Path("var/llm"))
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="copilot_eval")
-    parser.add_argument(
-        "command", choices=["draft", "export", "apply", "verify", "status", "freeze"]
-    )
+    parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--items", type=Path, default=Path("eval/questions/questions.jsonl"))
     parser.add_argument("--db", type=Path, default=Path("data/olist.duckdb"))
     parser.add_argument("--sheet", type=Path, default=Path("eval/questions/review.csv"))
     parser.add_argument("--rag-url", default="http://127.0.0.1:8000")
-    args = parser.parse_args(argv)
+    parser.add_argument("--strategy", choices=STRATEGIES)
+    parser.add_argument("--split", choices=["dev", "test", "adversarial"], default="dev")
+    parser.add_argument("--runs", type=Path, default=Path("results/runs"))
+    parser.add_argument("--s3-threshold", type=float, default=0.5)
+    return parser
 
+
+def _run(args: argparse.Namespace, items: list[QuestionItem]) -> int:
+    if args.split == "test":
+        freeze_file = args.items.with_name("test_freeze.json")
+        if not freeze_file.is_file():
+            print("the test split is not frozen yet (review every item, then `freeze`)")
+            return 1
+        if json.loads(freeze_file.read_text())["test_sha256"] != test_split_hash(items):
+            print("the test split changed since it was frozen")
+            return 1
+    tools = McpTools(
+        os.environ.get("MCP_SQL_URL", "http://127.0.0.1:8101/mcp"),
+        os.environ.get("MCP_DOCS_URL", "http://127.0.0.1:8102/mcp"),
+        os.environ.get("COP_INTERNAL_TOKEN"),
+    )
+    settings = Settings(args.db, strategy=args.strategy, s3_threshold=args.s3_threshold)
+    path = args.runs / args.split / f"{args.strategy}.jsonl"
+    try:
+        ran = asyncio.run(evaluate(items, _llm(), tools, settings, path, args.split))
+    except (QuotaExceeded, InfrastructureError) as e:
+        print(f"stopped: {e}; run the same command again to resume")
+        return 1
+    print(f"{ran} questions run; {path}")
+    return 0
+
+
+def _score(args: argparse.Namespace, items: list[QuestionItem]) -> int:
+    folder = args.runs / args.split
+    scored = [i for i in items if i.split == args.split and i.status == "approved"]
+    judge = llm_judge(_llm())
+    summaries = {
+        name: summarise(scored, runs, judge, Prices())
+        for name in STRATEGIES
+        if (runs := load_runs(folder / f"{name}.jsonl"))
+    }
+    if not summaries:
+        print(f"no runs under {folder}")
+        return 1
+    text = report(summaries)
+    (folder / "summary.json").write_text(json.dumps(summaries, indent=2), encoding="utf-8")
+    (folder / "report.md").write_text(text, encoding="utf-8", newline="\n")
+    print(text)
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _parser()
+    args = parser.parse_args(argv)
     items: list[QuestionItem] = load_items(args.items) if args.items.exists() else []
+    if args.command == "run":
+        if not args.strategy:
+            parser.error("run needs --strategy")
+        return _run(args, items)
+    if args.command == "score":
+        return _score(args, items)
+    if args.command == "verify":
+        problems = verify_gold(connect_readonly(args.db), items)
+        print("\n".join(problems) or f"{sum(bool(i.gold_sql) for i in items)} gold answers match")
+        return 1 if problems else 0
+    if args.command == "freeze":
+        print(freeze(items, args.items.with_name("test_freeze.json")))
+        return 0
+
     if args.command == "draft":
-        llm = GeminiClient(os.environ.get("COP_GEMINI_API_KEY"), cache_dir=Path("var/llm"))
+        search = DocsSearch(args.rag_url)
         try:
-            items = draft_all(llm, connect_readonly(args.db), DocsSearch(args.rag_url), items)
+            items = draft_all(_llm(), connect_readonly(args.db), search, items)
         except QuotaExceeded as e:
             print(f"{e}; run again after the quota resets (finished calls are cached)")
             return 1
@@ -42,13 +119,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "apply":
         items = apply_sheet(items, args.sheet, connect_readonly(args.db))
         save_items(args.items, items)
-    elif args.command == "verify":
-        problems = verify_gold(connect_readonly(args.db), items)
-        print("\n".join(problems) or f"{sum(bool(i.gold_sql) for i in items)} gold answers match")
-        return 1 if problems else 0
-    elif args.command == "freeze":
-        print(freeze(items, args.items.with_name("test_freeze.json")))
-        return 0
     for key, n in sorted(Counter((i.split, i.category, i.status) for i in items).items()):
         print(f"{'/'.join(key):40s}{n:>4d}")
     print(f"missing: {missing_counts(items) or 'nothing'}")

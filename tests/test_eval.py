@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from copilot_eval.draft import DocsSearch, draft_all, parse_json_list
-from copilot_eval.gold import GoldError, results_match, run_query, verify_gold
+from copilot_eval.gold import GoldError, run_query, verify_gold
 from copilot_eval.items import (
     TARGET_COUNTS,
     Evidence,
@@ -21,6 +21,7 @@ from copilot_eval.items import (
 from copilot_eval.review import apply_sheet, export_sheet, freeze
 from copilot_llm import LLMResult
 from copilot_warehouse.db import connect_readonly
+from copilot_warehouse.results import results_match
 from pydantic import ValidationError
 
 

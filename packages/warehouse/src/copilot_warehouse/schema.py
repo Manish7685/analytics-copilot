@@ -158,14 +158,14 @@ def _model_type(duckdb_type: str) -> str:
     return "TIME" if duckdb_type == "TIMESTAMP" else "NUMBER"
 
 
-def prompt_ddl() -> str:
+def prompt_ddl(tables: tuple[Table, ...] = TABLES) -> str:
     """The schema text shown to SQL generators.
 
     It follows the format the released SQL model was trained on (text-to-sql ``data/schema.py``:
     ``TEXT``/``NUMBER``/``TIME`` types, then primary and foreign keys).
     """
     statements = []
-    for t in TABLES:
+    for t in tables:
         lines = [f"  {n} {_model_type(ty)}" for n, ty in t.columns]
         if t.primary_key:
             lines.append(f"  PRIMARY KEY ({', '.join(t.primary_key)})")

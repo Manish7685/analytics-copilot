@@ -5,8 +5,10 @@ description = "Question set, gold answers and evaluation."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "copilot-llm",
+    "copilot-supervisor",
     "copilot-warehouse",
     "httpx>=0.28,<1",
+    "langgraph>=1,<2",
     "pydantic>=2.12,<3",
     "sqlglot>=30,<31",
 ]
@@ -21,3 +23,4 @@ packages = ["src/copilot_eval"]
 [tool.uv.sources]
 copilot-warehouse = { workspace = true }
 copilot-llm = { workspace = true }
+copilot-supervisor = { workspace = true }

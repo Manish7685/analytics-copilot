@@ -43,6 +43,14 @@ class LLMResult:
     cached: bool = False
 
 
+class LLM(Protocol):
+    """What the rest of the copilot needs from a language model."""
+
+    def complete(
+        self, prompt: str, *, system: str | None = None, json_output: bool = False
+    ) -> LLMResult: ...
+
+
 class Models(Protocol):
     """The part of ``genai.Client().models`` used here (tests pass a fake)."""
 

@@ -30,7 +30,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(prog="copilot_supervisor")
     parser.add_argument("question", nargs="?", help="omit with --resume")
     parser.add_argument("--resume", metavar="RUN_ID")
-    parser.add_argument("--strategy", choices=["s1", "s2"], default="s2")
+    parser.add_argument("--strategy", choices=["s1", "s2", "s3", "s4"], default="s4")
     args = parser.parse_args()
     if (args.question is None) == (args.resume is None):
         parser.error("give a question or --resume RUN_ID")

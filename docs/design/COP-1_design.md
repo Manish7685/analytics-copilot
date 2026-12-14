@@ -161,6 +161,12 @@ calls are cached and resumable; a full comparison should fit in two or three day
 Gemini as a second S1 reference is optional and only if its free quota allows it. With Flash-Lite
 alone, the claim is "versus a Gemini-only agent", not "versus a large model".
 
+**Scoring details (as built).** A docs answer counts when it cites the passage the question was
+written from and a Gemini judge (cached, same model family as S1, so disclosed) finds the fact in
+it; other passages that would also support the fact do not count. Cost counts cached calls, since a
+replay stands for a real request. A call with unreported token usage makes that cost "unknown", not
+zero. A service or quota problem stops the run instead of being recorded as a wrong answer.
+
 ## 7. Security and reliability (COP-4)
 
 The SEC harness adapter protocol and tool gateway accept new agents and tool backends, but its runner

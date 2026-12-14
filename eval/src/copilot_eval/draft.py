@@ -10,12 +10,12 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Sequence
-from typing import Any, Protocol
+from typing import Any
 
 import duckdb
 import httpx
 import sqlglot
-from copilot_llm import LLMResult
+from copilot_llm import LLM
 from copilot_warehouse.schema import prompt_ddl
 from pydantic import BaseModel, ValidationError
 
@@ -23,12 +23,6 @@ from copilot_eval.gold import GoldError, run_query
 from copilot_eval.items import TARGET_COUNTS, Category, Evidence, QuestionItem, Split
 
 DOCS_VERSION = "1.4"  # the warehouse runs DuckDB 1.4 LTS
-
-
-class LLM(Protocol):
-    def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
-    ) -> LLMResult: ...
 
 
 DATA_NOTES = """\

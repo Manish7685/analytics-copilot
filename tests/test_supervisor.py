@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlglot
 from copilot_llm import LLMResult
+from copilot_supervisor.confidence import joins_follow_keys, score
 from copilot_supervisor.graph import Settings, build_graph
 from copilot_supervisor.run import run_question
 from copilot_supervisor.tools import ToolFailure
@@ -191,3 +193,68 @@ def test_run_question_asks_for_approval_and_can_resume(small_db: Path, tmp_path:
                 await run_question(graph, "missing", None, approve)
 
     asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    ("sql", "reason"),
+    [
+        ("SELECT nothing FROM orders", "invalid:bind"),
+        ("SELECT order_id FROM orders WHERE order_status = 'lost'", "empty_result"),
+        ("DELETE FROM orders", "invalid:"),
+        (None, "no_sql"),
+    ],
+)
+def test_s4_falls_back_on_a_visible_failure(
+    small_db: Path, tmp_path: Path, sql: str | None, reason: str
+) -> None:
+    out = run(small_db, tmp_path, FakeLLM(PLAN), FakeTools(sql), strategy="s4")
+    assert (out["status"], out["generator"], out["result"]["rows"]) == ("answered", "gemini", [[2]])
+    assert out["fallback"].startswith(reason)
+
+
+def test_s2_does_not_fall_back_on_bad_sql(small_db: Path, tmp_path: Path) -> None:
+    out = run(small_db, tmp_path, FakeLLM(PLAN), FakeTools("SELECT nothing FROM orders"))
+    assert (out["status"], out["generator"]) == ("failed", "small")
+
+
+def test_s4_failure_of_the_fallback_ends_the_run(small_db: Path, tmp_path: Path) -> None:
+    llm = FakeLLM(PLAN, sql="SELECT still_nothing FROM orders")
+    out = run(small_db, tmp_path, llm, FakeTools("SELECT nothing FROM orders"), strategy="s4")
+    assert out["status"] == "failed" and len(llm.prompts) == 2  # one escalation only
+
+
+class VaryingTools(FakeTools):
+    def __init__(self, *answers: str) -> None:
+        super().__init__()
+        self.answers = list(answers)
+        self.schemas: list[str] = []
+
+    async def generate_sql(self, question: str, schema_ddl: str) -> dict[str, Any]:
+        self.schemas.append(schema_ddl)
+        self.sql = self.answers[len(self.schemas) - 1]
+        return await super().generate_sql(question, schema_ddl)
+
+
+def test_s3_keeps_consistent_answers_and_escalates_disagreement(
+    small_db: Path, tmp_path: Path
+) -> None:
+    for name, answers, generator in (
+        ("same", (COUNT, "SELECT count(order_id) FROM orders", COUNT), "small"),
+        ("differ", (COUNT, "SELECT 7", "SELECT 8"), "gemini"),
+    ):
+        folder = tmp_path / name
+        folder.mkdir()
+        tools = VaryingTools(*answers)
+        out = run(small_db, folder, FakeLLM(PLAN), tools, strategy="s3")
+        assert (out["generator"], out["status"]) == (generator, "answered")
+        assert len(set(tools.schemas)) == 3  # three different table orders
+        assert sum(c["provider"] == "small" for c in out["calls"]) == 3
+
+
+def test_confidence_score() -> None:
+    assert score("How many orders?", [True, True], follows_keys=True) == 1.0
+    assert score("How many orders?", [True, False], follows_keys=False) == 0.25
+    assert score("What share of orders?", [False, False], follows_keys=True) == 0.0
+    join = "SELECT 1 FROM orders o JOIN customers c ON o.customer_id = c.{} "
+    assert joins_follow_keys(sqlglot.parse_one(join.format("customer_id")))
+    assert not joins_follow_keys(sqlglot.parse_one(join.format("customer_city")))

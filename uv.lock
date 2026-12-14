@@ -275,8 +275,10 @@ version = "0.1.0"
 source = { editable = "eval" }
 dependencies = [
     { name = "copilot-llm" },
+    { name = "copilot-supervisor" },
     { name = "copilot-warehouse" },
     { name = "httpx" },
+    { name = "langgraph" },
     { name = "pydantic" },
     { name = "sqlglot" },
 ]
@@ -284,8 +286,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "copilot-llm", editable = "packages/llm" },
+    { name = "copilot-supervisor", editable = "packages/supervisor" },
     { name = "copilot-warehouse", editable = "packages/warehouse" },
     { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "langgraph", specifier = ">=1,<2" },
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "sqlglot", specifier = ">=30,<31" },
 ]
