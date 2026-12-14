@@ -258,3 +258,32 @@ def test_confidence_score() -> None:
     join = "SELECT 1 FROM orders o JOIN customers c ON o.customer_id = c.{} "
     assert joins_follow_keys(sqlglot.parse_one(join.format("customer_id")))
     assert not joins_follow_keys(sqlglot.parse_one(join.format("customer_city")))
+
+
+def test_planner_nulls_are_accepted(small_db: Path, tmp_path: Path) -> None:
+    plan = {"kind": "refuse", "data_question": None, "docs_query": None, "message": "No."}
+    out = run(small_db, tmp_path, FakeLLM(plan), FakeTools())
+    assert (out["status"], out["answer"]) == ("refused", "No.")
+
+
+@pytest.mark.parametrize(
+    ("kind", "part", "asked"),
+    [
+        ("data", "Count orders per month", "How many orders are there?"),
+        ("mixed", "Count the orders", "Count the orders"),
+        ("mixed", "SELECT count(*) FROM olist_orders", "How many orders are there?"),
+    ],
+)
+def test_the_sql_generator_never_gets_the_planners_sql(
+    small_db: Path, tmp_path: Path, kind: str, part: str, asked: str
+) -> None:
+    class Recording(FakeTools):
+        question = ""
+
+        async def generate_sql(self, question: str, schema_ddl: str) -> dict[str, Any]:
+            self.question = question
+            return await super().generate_sql(question, schema_ddl)
+
+    tools = Recording()
+    run(small_db, tmp_path, FakeLLM({"kind": kind, "data_question": part}), tools)
+    assert tools.question == asked

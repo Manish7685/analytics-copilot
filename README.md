@@ -6,7 +6,8 @@ measures it. It is under construction: **no results yet**. Design: [`docs/design
 
 Built so far: the Olist warehouse in DuckDB and the question-set tooling (COP-1; 160 questions are drafted
 and await review); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
-checkpoints (COP-2). The supervisor is tested with stand-in models; it has not yet run with Gemini.
+checkpoints (COP-2). The supervisor has been spot-checked live with Gemini and the docs service (S1); the small-model
+path has not been run live, and nothing is measured yet.
 
 ## Setup
 

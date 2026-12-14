@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import operator
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,6 +79,9 @@ class State(TypedDict, total=False):
     citations: list[str]
 
 
+_SQL = re.compile(r"\s*(select|with)\b.*\bfrom\b", re.IGNORECASE | re.DOTALL)
+
+
 def spent_usd(state: State, s: Settings) -> float:
     total = 0.0
     for call in state.get("calls", []):
@@ -132,7 +136,12 @@ def build_graph(
         return {"chunks": chunks, "calls": [record]}
 
     def data_question(state: State) -> str:
-        return state["plan"]["data_question"] or state["question"]
+        """What the SQL generator is asked: the user's own words. Only a mixed request is cut to
+        its data part, and never if the planner wrote SQL there: the generator must write it."""
+        part = state["plan"]["data_question"]
+        if state["plan"]["kind"] != "mixed" or not part or _SQL.match(part):
+            return state["question"]
+        return str(part)
 
     async def gemini_sql(state: State) -> State:
         try:
