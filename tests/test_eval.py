@@ -139,7 +139,8 @@ class FakeLLM:
         elif "two parts" in prompt:
             out = [
                 {
-                    "question": f"Count orders and explain the feature, {self.n}?",
+                    "question": f"How many orders are there, mixed {self.n}?",
+                    "docs_question": "And how does the feature behave?",
                     "sql": f"SELECT count(*) + {self.n * 1000} FROM orders",  # noqa: S608
                     "fact": "a fact",
                 }
@@ -184,6 +185,8 @@ def test_drafting_fills_every_quota_and_keeps_only_runnable_sql(small_db: Path) 
     assert len({i.id for i in items}) == len(items) == 160
     assert verify_gold(con, items) == []
     assert all(i.status == "draft" for i in items)
+    mixed = [i.question for i in items if i.category == "mixed"]
+    assert all(q.endswith("And how does the feature behave?") for q in mixed)
     assert all(isinstance(e, Evidence) for i in items for e in i.evidence)
 
 

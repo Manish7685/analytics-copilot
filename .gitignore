@@ -19,4 +19,4 @@ data/
 results/
 var/
 # the owner's working review sheet; decisions live in questions.jsonl
-eval/questions/review.csv
+eval/questions/*.csv

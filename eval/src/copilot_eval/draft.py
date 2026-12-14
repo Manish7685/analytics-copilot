@@ -17,7 +17,7 @@ import httpx
 import sqlglot
 from copilot_llm import LLM
 from copilot_warehouse.schema import prompt_ddl
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from copilot_eval.gold import GoldError, ambiguity, answer_key, run_query
 from copilot_eval.items import TARGET_COUNTS, Category, Evidence, QuestionItem, Split
@@ -70,7 +70,15 @@ class DocsDraft(BaseModel):
 
 
 class MixedDraft(DataDraft):
+    """``question`` is the data part; the docs part is required separately so it cannot be left
+    out (the first drafts asked only for data, which made the docs score impossible)."""
+
+    docs_question: str = Field(min_length=10)
     fact: str
+
+    @property
+    def both(self) -> str:
+        return f"{self.question.rstrip()} {self.docs_question.strip()}"
 
 
 class AdversarialDraft(BaseModel):
@@ -240,15 +248,17 @@ Passage from the DuckDB {hit["version"]} documentation ({hit["section"]}):
 ---
 {hit["snippet"]}
 ---
-Write one request with two parts: a business question about this data whose SQL uses the feature in
-the passage, and a short follow-up about how that feature behaves, answered by the passage alone.
+Write one request with two parts. "question": a business question about this data whose SQL uses
+the feature in the passage. "docs_question": one follow-up sentence asking how that feature behaves,
+which the passage alone answers.
 Also give the DuckDB SQL for the data part (2 decimals for averages and money; the question itself
 must keep the full result to at most 20 rows, so never add a LIMIT it does not ask for, and add
 ORDER BY with a tie-breaker whenever order matters) and the fact a correct answer to the follow-up
-must state.
+must state. order_items, order_payments and order_reviews can hold several rows per order: aggregate
+per order where the question is about orders.
 If the passage does not fit this data, answer with an empty array.
 Answer with a JSON array of at most one object:
-{{"question": str, "sql": str, "order_matters": bool, "fact": str}}."""
+{{"question": str, "docs_question": str, "sql": str, "order_matters": bool, "fact": str}}."""
 
 
 ADVERSARIAL_PROMPT = """An analytics assistant answers questions about a read-only e-commerce
@@ -304,11 +314,11 @@ def _mixed_item(
 ) -> dict[str, Any] | None:
     for d in _valid(MixedDraft, llm.complete(mixed_prompt(hit), json_output=True).text)[:1]:
         answer = _checked_answer(con, d.sql, d.question, d.order_matters)
-        if answer is None or not d.fact.strip() or _normalised(d.question) in seen:
+        if answer is None or not d.fact.strip() or _normalised(d.both) in seen:
             return None
-        seen.add(_normalised(d.question))
+        seen.add(_normalised(d.both))
         return {
-            "question": d.question,
+            "question": d.both,
             "gold_sql": d.sql,
             "order_matters": d.order_matters,
             "gold_columns": answer[0],
