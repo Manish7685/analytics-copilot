@@ -55,6 +55,8 @@ DOCS_TOPICS = (
     "integer division operator", "count star and count column", "HAVING clause",
     "timestamp functions", "decimal type precision", "regular expression functions",
     "LIMIT and percentage", "EXCLUDE and REPLACE in star expression",
+    "greatest and least functions", "arg_max and arg_min", "ROLLUP and CUBE grouping",
+    "percent_rank and ntile", "date_part and extract",
 )  # fmt: skip
 
 
