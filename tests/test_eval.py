@@ -61,6 +61,22 @@ def test_save_load_and_repeated_ids(tmp_path: Path) -> None:
         load_items(path)
 
 
+def test_column_order_is_ignored_but_columns_are_not() -> None:
+    gold = [["a", 1.0], ["b", 2.0]]
+    assert results_match(gold, [[2.0, "b"], [1.0, "a"]], ordered=False)
+    assert not results_match(gold, [[2.0, "a"], [1.0, "b"]], ordered=False)
+    assert not results_match(gold, [["a"], ["b"]], ordered=False)
+
+
+def test_order_and_ties_need_the_question(small_db: Path) -> None:
+    con = connect_readonly(small_db)
+    sql = "SELECT x FROM (VALUES (1), (2)) AS t(x) ORDER BY x"
+    assert "does not ask" in str(ambiguity(con, sql, "Which numbers are there?", True))
+    tied = "SELECT x, y FROM (VALUES ('a', 1), ('b', 1)) AS t(x, y) ORDER BY y DESC, x LIMIT 1"
+    assert "tie" in str(ambiguity(con, tied, "What are the top 1 letters?", True))
+    assert ambiguity(con, tied, "What are the top 1 letters, ties broken by name?", True) is None
+
+
 def test_result_matching() -> None:
     assert results_match([["a", 1.0], ["b", 2]], [["b", 2.0], ["a", 1.001]], ordered=False)
     assert not results_match([["a"], ["b"]], [["b"], ["a"]], ordered=True)
@@ -227,7 +243,7 @@ def test_parse_json_list_tolerates_fences_and_wrappers() -> None:
             True,
             "ties",
         ),
-        ("SELECT order_id FROM orders ORDER BY 1 LIMIT 20", "List the orders.", True, None),
+        ("SELECT order_id FROM orders ORDER BY 1 LIMIT 20", "Orders in order?", True, None),
         ("SELECT count(*) FROM orders", "How many orders?", False, None),
     ],
 )

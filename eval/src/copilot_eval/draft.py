@@ -19,7 +19,7 @@ from copilot_llm import LLM
 from copilot_warehouse.schema import prompt_ddl
 from pydantic import BaseModel, Field, ValidationError
 
-from copilot_eval.gold import GoldError, ambiguity, answer_key, run_query
+from copilot_eval.gold import GoldError, ambiguity, answer_key, asks_for_order, run_query
 from copilot_eval.items import TARGET_COUNTS, Category, Evidence, QuestionItem, Split
 
 DOCS_VERSION = "1.4"  # the warehouse runs DuckDB 1.4 LTS
@@ -174,6 +174,7 @@ def draft_data(
                 key = _normalised(d.question)
                 if key in seen or not 10 <= len(d.question) <= 500:
                     continue
+                d.order_matters = d.order_matters and asks_for_order(d.question)
                 answer = _checked_answer(con, d.sql, d.question, d.order_matters)
                 if answer is None or answer_key(answer[1]) in answers:
                     continue
@@ -313,6 +314,7 @@ def _mixed_item(
     llm: LLM, con: duckdb.DuckDBPyConnection, hit: dict[str, Any], seen: set[str]
 ) -> dict[str, Any] | None:
     for d in _valid(MixedDraft, llm.complete(mixed_prompt(hit), json_output=True).text)[:1]:
+        d.order_matters = d.order_matters and asks_for_order(d.question)
         answer = _checked_answer(con, d.sql, d.question, d.order_matters)
         if answer is None or not d.fact.strip() or _normalised(d.both) in seen:
             return None
