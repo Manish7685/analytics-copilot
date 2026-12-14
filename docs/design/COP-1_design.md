@@ -140,6 +140,12 @@ Gemini drafts, the owner reviews every item and its gold SQL or gold evidence, a
 execute. Drafting by the same model family as the S1 baseline can favour S1; this is disclosed, and
 the owner edits wording during review.
 
+**As built.** Before the owner's review, the coding assistant pre-screened the drafts: it removed or
+rejected ones with wrong SQL (mostly several item or payment rows counted as one order) and
+duplicates across splits, and added `check:` notes to doubtful ones. Mechanical checks now refuse
+gold SQL whose answer is not unique and drafts that repeat an earlier answer. The owner's review
+remains the deciding one, and the report will state that drafts were pre-screened.
+
 | Metric | Definition |
 |---|---|
 | Task accuracy | data: result matches gold; docs: cites gold evidence and states the gold fact; mixed: both |

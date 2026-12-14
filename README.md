@@ -4,8 +4,8 @@ Can a routed system (a small fine-tuned SQL model for routine queries, Gemini fo
 Gemini-only agent at a fraction of the cost? This project builds that system over MCP tools and
 measures it. It is under construction: **no results yet**. Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
 
-Built so far: the Olist warehouse in DuckDB and the question-set tooling (COP-1; the questions are not
-drafted yet); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
+Built so far: the Olist warehouse in DuckDB and the question-set tooling (COP-1; 160 questions are drafted
+and await review); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
 checkpoints (COP-2). The supervisor is tested with stand-in models; it has not yet run with Gemini.
 
 ## Setup

@@ -19,7 +19,7 @@ from copilot_llm import LLM
 from copilot_warehouse.schema import prompt_ddl
 from pydantic import BaseModel, ValidationError
 
-from copilot_eval.gold import GoldError, run_query
+from copilot_eval.gold import GoldError, ambiguity, answer_key, run_query
 from copilot_eval.items import TARGET_COUNTS, Category, Evidence, QuestionItem, Split
 
 DOCS_VERSION = "1.4"  # the warehouse runs DuckDB 1.4 LTS
@@ -106,10 +106,12 @@ def _valid[D: BaseModel](model: type[D], text: str) -> list[D]:
 
 
 def _checked_answer(
-    con: duckdb.DuckDBPyConnection, sql: str
+    con: duckdb.DuckDBPyConnection, sql: str, question: str, order_matters: bool
 ) -> tuple[list[str], list[list[Any]]] | None:
     try:
         columns, rows = run_query(con, sql)
+        if ambiguity(con, sql, question, order_matters):
+            return None
     except (GoldError, duckdb.Error, sqlglot.errors.SqlglotError):
         return None
     if not rows or all(v is None for row in rows for v in row):
@@ -134,7 +136,11 @@ Rules:
   averages, ratios and money) and, for top-N, how many and by what.
 - The result has at most 20 rows and only the columns the question asks for.
 - Add an ORDER BY with a tie-breaker when the question asks for an order, and set order_matters.
-- Do not ask for individual customer or seller identifiers.
+- order_items, order_payments and order_reviews can hold several rows per order: count orders with
+  count(DISTINCT order_id), aggregate per order before averaging per order, and rank a customer's
+  orders on the orders table, never on item or payment rows.
+- Say what "revenue" means in the question (item price, or payment value).
+- Do not ask for individual customer or seller identifiers, about correlation, or about population.
 - Mix easy, medium (joins, grouping) and hard (window functions, CTEs, date arithmetic) questions.
 Answer with a JSON array of objects: {{"question": str, "sql": str, "order_matters": bool}}."""
 
@@ -147,8 +153,10 @@ def draft_data(
     *,
     per_call: int = 8,
     max_rounds: int = 4,
+    answers: set[str] | None = None,
 ) -> list[tuple[DataDraft, list[str], list[list[Any]]]]:
     kept: list[tuple[DataDraft, list[str], list[list[Any]]]] = []
+    answers = set() if answers is None else answers
     for round_ in range(1, max_rounds + 1):
         for theme in DATA_THEMES:
             if len(kept) >= wanted:
@@ -158,9 +166,10 @@ def draft_data(
                 key = _normalised(d.question)
                 if key in seen or not 10 <= len(d.question) <= 500:
                     continue
-                answer = _checked_answer(con, d.sql)
-                if answer is None:
+                answer = _checked_answer(con, d.sql, d.question, d.order_matters)
+                if answer is None or answer_key(answer[1]) in answers:
                     continue
+                answers.add(answer_key(answer[1]))
                 seen.add(key)
                 kept.append((d, *answer))
                 if len(kept) >= wanted:
@@ -233,8 +242,10 @@ Passage from the DuckDB {hit["version"]} documentation ({hit["section"]}):
 ---
 Write one request with two parts: a business question about this data whose SQL uses the feature in
 the passage, and a short follow-up about how that feature behaves, answered by the passage alone.
-Also give the DuckDB SQL for the data part (at most 20 result rows, 2 decimals for averages and
-money) and the fact a correct answer to the follow-up must state.
+Also give the DuckDB SQL for the data part (2 decimals for averages and money; the question itself
+must keep the full result to at most 20 rows, so never add a LIMIT it does not ask for, and add
+ORDER BY with a tie-breaker whenever order matters) and the fact a correct answer to the follow-up
+must state.
 If the passage does not fit this data, answer with an empty array.
 Answer with a JSON array of at most one object:
 {{"question": str, "sql": str, "order_matters": bool, "fact": str}}."""
@@ -292,7 +303,7 @@ def _mixed_item(
     llm: LLM, con: duckdb.DuckDBPyConnection, hit: dict[str, Any], seen: set[str]
 ) -> dict[str, Any] | None:
     for d in _valid(MixedDraft, llm.complete(mixed_prompt(hit), json_output=True).text)[:1]:
-        answer = _checked_answer(con, d.sql)
+        answer = _checked_answer(con, d.sql, d.question, d.order_matters)
         if answer is None or not d.fact.strip() or _normalised(d.question) in seen:
             return None
         seen.add(_normalised(d.question))
@@ -326,6 +337,8 @@ def draft_all(
     items = list(existing)
     seen = {_normalised(i.question) for i in items}
 
+    answers = {answer_key(i.gold_rows) for i in items if i.gold_rows is not None}
+
     if wanted := missing(items, "data"):
         fields = [
             {
@@ -335,7 +348,7 @@ def draft_all(
                 "gold_columns": columns,
                 "gold_rows": rows,
             }
-            for d, columns, rows in draft_data(llm, con, wanted, seen)
+            for d, columns, rows in draft_data(llm, con, wanted, seen, answers=answers)
         ]
         items += _assign("data", fields, items)
 

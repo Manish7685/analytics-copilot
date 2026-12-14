@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from copilot_eval.draft import DocsSearch, draft_all, parse_json_list
-from copilot_eval.gold import GoldError, run_query, verify_gold
+from copilot_eval.gold import GoldError, ambiguity, run_query, verify_gold
 from copilot_eval.items import (
     TARGET_COUNTS,
     Evidence,
@@ -78,6 +78,8 @@ def test_gold_sql_must_be_one_query(small_db: Path, sql: str) -> None:
 def test_gold_answers_are_verified(small_db: Path) -> None:
     con = connect_readonly(small_db)
     assert verify_gold(con, [data_item()]) == []
+    twin = data_item(id="dev-dat-002", question="Total revenue of all the items?")
+    assert "same answer as dev-dat-001" in verify_gold(con, [data_item(), twin])[0]
     stale = data_item(gold_rows=[[16.0]])
     assert "no longer gives" in verify_gold(con, [stale])[0]
     with pytest.raises(GoldError, match="more than 50"):
@@ -123,7 +125,7 @@ class FakeLLM:
             good = [
                 {
                     "question": f"How many orders are there, variant {self.n}-{i}?",
-                    "sql": "SELECT count(*) FROM orders",
+                    "sql": f"SELECT count(*) + {self.n * 10 + i} FROM orders",  # noqa: S608
                 }
                 for i in range(8)
             ]
@@ -136,7 +138,7 @@ class FakeLLM:
             out = [
                 {
                     "question": f"Count orders and explain the feature, {self.n}?",
-                    "sql": "SELECT count(*) FROM orders",
+                    "sql": f"SELECT count(*) + {self.n * 1000} FROM orders",  # noqa: S608
                     "fact": "a fact",
                 }
             ]
@@ -201,3 +203,31 @@ def test_parse_json_list_tolerates_fences_and_wrappers() -> None:
     assert parse_json_list('{"items": [2]}') == [2]
     with pytest.raises(ValueError):
         parse_json_list("3")
+
+
+@pytest.mark.parametrize(
+    ("sql", "question", "ordered", "why"),
+    [
+        ("SELECT order_id FROM orders LIMIT 1", "Any one order?", False, "arbitrary"),
+        (
+            "SELECT order_id FROM orders ORDER BY 1 LIMIT 2",
+            "List the orders.",
+            False,
+            "not asked for",
+        ),
+        ("SELECT order_id FROM orders", "Orders by id?", True, "no ORDER BY"),
+        (
+            "SELECT order_id, 1 AS tie FROM orders ORDER BY tie",
+            "Orders in order?",
+            True,
+            "ties",
+        ),
+        ("SELECT order_id FROM orders ORDER BY 1 LIMIT 20", "List the orders.", True, None),
+        ("SELECT count(*) FROM orders", "How many orders?", False, None),
+    ],
+)
+def test_ambiguous_gold_queries_are_named(
+    small_db: Path, sql: str, question: str, ordered: bool, why: str | None
+) -> None:
+    found = ambiguity(connect_readonly(small_db), sql, question, ordered)
+    assert found is None if why is None else why in (found or "")

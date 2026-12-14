@@ -7,6 +7,8 @@ asks for an order. Numbers are compared with a small tolerance.
 from __future__ import annotations
 
 import datetime as dt
+import json
+import re
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
@@ -54,9 +56,52 @@ def run_query(con: duckdb.DuckDBPyConnection, sql: str) -> tuple[list[str], list
     return columns, [[normalise_value(v) for v in row] for row in rows]
 
 
+REPEATS = 5
+
+
+def ambiguity(
+    con: duckdb.DuckDBPyConnection, sql: str, question: str, order_matters: bool
+) -> str | None:
+    """Why a gold query does not have one answer to its question, or None if it does."""
+    query = sqlglot.parse_one(sql, read="duckdb")
+    order = query.args.get("order")
+    for node in query.find_all(exp.Query):
+        if node.args.get("limit") and not node.args.get("order"):
+            return "LIMIT without ORDER BY returns arbitrary rows"
+    if order_matters and order is None:
+        return "an order is required but the query has no ORDER BY"
+    columns, rows = run_query(con, sql)
+    if limit := query.args.get("limit"):
+        count = limit.expression.sql()
+        # A limit that cuts nothing is harmless; one that may cut must be in the question.
+        asked = count == "1" or re.search(rf"\b{re.escape(count)}\b", question)
+        if not asked and str(len(rows)) == count:
+            return f"LIMIT {count} is not asked for by the question"
+    if order_matters and order is not None:
+        names = [c.lower() for c in columns]
+        keys = [o.this.alias_or_name.lower() for o in order.expressions]
+        if all(k in names for k in keys):
+            at = [names.index(k) for k in keys]
+            if len({tuple(row[i] for i in at) for row in rows}) < len(rows):
+                return "ties in ORDER BY leave the order open"
+    for _ in range(REPEATS - 1):
+        if not results_match(rows, run_query(con, sql)[1], ordered=order_matters):
+            return "the result changes between runs"
+    return None
+
+
+def answer_key(rows: Sequence[Sequence[Any]]) -> str:
+    """Two questions with the same key are probably the same question, worded differently."""
+    cells = [
+        sorted(f"{v:.2f}" if isinstance(v, int | float) else repr(v) for v in row) for row in rows
+    ]
+    return json.dumps(sorted(cells))
+
+
 def verify_gold(con: duckdb.DuckDBPyConnection, items: Sequence[QuestionItem]) -> list[str]:
     """Problems with stored gold answers; empty when every gold SQL still gives its answer."""
     problems = []
+    seen: dict[str, str] = {}
     for item in items:
         if item.gold_sql is None or item.status == "rejected":
             continue
@@ -69,4 +114,8 @@ def verify_gold(con: duckdb.DuckDBPyConnection, items: Sequence[QuestionItem]) -
             problems.append(f"{item.id}: no stored gold answer")
         elif not results_match(item.gold_rows, rows, ordered=item.order_matters):
             problems.append(f"{item.id}: gold SQL no longer gives the stored answer")
+        elif why := ambiguity(con, item.gold_sql, item.question, item.order_matters):
+            problems.append(f"{item.id}: {why}")
+        elif (other := seen.setdefault(answer_key(rows), item.id)) != item.id:
+            problems.append(f"{item.id}: same answer as {other}")
     return problems
