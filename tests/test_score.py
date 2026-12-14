@@ -24,6 +24,7 @@ from copilot_eval.score import (
 )
 from copilot_llm import LLMResult, QuotaExceeded
 from copilot_supervisor.graph import Settings
+from copilot_warehouse.results import results_match
 from test_supervisor import PLAN, FakeLLM, FakeTools
 
 EVIDENCE = [
@@ -190,3 +191,17 @@ def test_tune_s3_ignores_questions_the_small_model_could_not_run() -> None:
     assert tuned["questions"] == 2  # q3 escalates at any threshold
     assert tuned["threshold"] == 1.0  # keeps q1 (small is right), escalates q2
     assert {"threshold": 1.0, "correct": 2, "escalated": 1} in tuned["candidates"]
+
+
+def test_tied_rows_may_swap_only_when_the_question_states_no_tie_break() -> None:
+    gold = [["a", 3], ["b", 2], ["c", 2]]
+    swapped = [["a", 3], ["c", 2], ["b", 2]]
+    assert not results_match(gold, swapped, ordered=True)
+    assert results_match(gold, swapped, ordered=True, free_ties=True)
+    columns_swapped = [[3, "a"], [2, "c"], [2, "b"]]
+    assert results_match(gold, columns_swapped, ordered=True, free_ties=True)
+    wrong_order = [["b", 2], ["a", 3], ["c", 2]]
+    assert not results_match(gold, wrong_order, ordered=True, free_ties=True)
+    wrong_pairing = [["b", 3], ["a", 2], ["c", 2]]
+    assert not results_match(gold, wrong_pairing, ordered=True, free_ties=True)
+    assert not results_match([["a"], ["b"]], [["b"], ["a"]], ordered=True, free_ties=True)

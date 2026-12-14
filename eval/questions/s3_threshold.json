@@ -9,27 +9,27 @@
     },
     {
       "threshold": 0.4,
-      "correct": 6,
+      "correct": 7,
       "escalated": 3
     },
     {
       "threshold": 0.5,
-      "correct": 7,
+      "correct": 8,
       "escalated": 4
     },
     {
       "threshold": 0.9,
-      "correct": 9,
+      "correct": 10,
       "escalated": 8
     },
     {
       "threshold": 1.0,
-      "correct": 9,
+      "correct": 10,
       "escalated": 9
     },
     {
       "threshold": 1.01,
-      "correct": 9,
+      "correct": 10,
       "escalated": 17
     }
   ]

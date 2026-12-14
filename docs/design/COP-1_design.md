@@ -148,7 +148,8 @@ remains the deciding one, and the report will state that drafts were pre-screene
 
 **Result matching (as built).** Column names and column order are ignored; a missing or extra column
 is a mismatch, even one the question did not strictly ask for. Row order counts only when the
-question asks for an order. A top-N question whose cut falls inside a tie must say how ties break.
+question asks for an order; among rows with identical numbers it is free when the question states no
+tie-break. A top-N question whose cut falls inside a tie must say how ties break.
 The first dev run showed these rules were wrong in the harness; they were corrected before the test
 split was frozen.
 

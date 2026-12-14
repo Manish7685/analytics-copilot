@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -47,7 +48,12 @@ def sql_correct(item: QuestionItem, run: dict[str, Any]) -> bool:
     result = run.get("result")
     if run.get("status") != "answered" or not result or item.gold_rows is None:
         return False
-    return results_match(item.gold_rows, result["rows"], ordered=item.order_matters)
+    return results_match(
+        item.gold_rows,
+        result["rows"],
+        ordered=item.order_matters,
+        free_ties=not re.search(r"\btie(s|d)?\b", item.question, re.IGNORECASE),
+    )
 
 
 def docs_correct(item: QuestionItem, run: dict[str, Any], judge: Judge) -> bool:
