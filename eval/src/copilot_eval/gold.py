@@ -21,6 +21,7 @@ from sqlglot import exp
 from copilot_eval.items import QuestionItem
 
 MAX_GOLD_ROWS = 50  # a gold answer must be small enough to review
+MAX_GOLD_CELL_CHARS = 500
 
 
 class GoldError(ValueError):
@@ -53,7 +54,10 @@ def run_query(con: duckdb.DuckDBPyConnection, sql: str) -> tuple[list[str], list
     rows = cursor.fetchmany(MAX_GOLD_ROWS + 1)
     if len(rows) > MAX_GOLD_ROWS:
         raise GoldError(f"more than {MAX_GOLD_ROWS} rows")
-    return columns, [[normalise_value(v) for v in row] for row in rows]
+    values = [[normalise_value(v) for v in row] for row in rows]
+    if any(isinstance(v, str) and len(v) > MAX_GOLD_CELL_CHARS for row in values for v in row):
+        raise GoldError(f"a value is longer than {MAX_GOLD_CELL_CHARS} characters")
+    return columns, values
 
 
 REPEATS = 5

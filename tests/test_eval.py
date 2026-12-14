@@ -84,6 +84,8 @@ def test_gold_answers_are_verified(small_db: Path) -> None:
     assert "no longer gives" in verify_gold(con, [stale])[0]
     with pytest.raises(GoldError, match="more than 50"):
         run_query(con, "SELECT * FROM range(100)")
+    with pytest.raises(GoldError, match="longer than"):
+        run_query(con, "SELECT repeat('x', 1000)")
 
 
 def test_review_sheet_round_trip(small_db: Path, tmp_path: Path) -> None:
