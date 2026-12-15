@@ -299,13 +299,25 @@ name = "copilot-gateway"
 version = "0.1.0"
 source = { editable = "apps/gateway" }
 dependencies = [
+    { name = "copilot-eval" },
+    { name = "copilot-llm" },
+    { name = "copilot-supervisor" },
     { name = "fastapi" },
+    { name = "langgraph" },
+    { name = "pydantic" },
+    { name = "pyjwt" },
     { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "copilot-eval", editable = "eval" },
+    { name = "copilot-llm", editable = "packages/llm" },
+    { name = "copilot-supervisor", editable = "packages/supervisor" },
     { name = "fastapi", specifier = ">=0.165,<1" },
+    { name = "langgraph", specifier = ">=1,<2" },
+    { name = "pydantic", specifier = ">=2.12,<3" },
+    { name = "pyjwt", specifier = ">=2.10,<3" },
     { name = "uvicorn", specifier = ">=0.54,<1" },
 ]
 

@@ -32,6 +32,25 @@ uv run python -m copilot_mcp_docs &
 uv run python -m copilot_supervisor "How many orders were delivered in 2017?"
 ```
 
+## API
+
+The gateway serves the same agent over HTTP on port 8080. Besides the variables above it needs
+`COP_JWT_SECRET` and `COP_DEMO_PASSWORD` (see `.env.example`).
+
+```sh
+uv run python -m copilot_gateway
+```
+
+| Route | Does |
+|---|---|
+| `POST /v1/auth/token` | log in as `demo`; returns a one-hour bearer token |
+| `POST /v1/runs` | ask a question (`strategy` s1 to s4, default s4); returns a run id |
+| `GET /v1/runs/{id}/events` | server-sent events: each step, then `approval` or `done` |
+| `GET /v1/runs/{id}` | the run: status, SQL, result, citations, calls, cost, latency |
+| `POST /v1/runs/{id}/approval` | approve or refuse a paused run |
+
+Result rows are returned only after the approval gate has cleared them.
+
 ## Question set
 
 Drafting needs `COP_GEMINI_API_KEY` and the Version-Aware RAG API (`vrag serve`) on port 8000.

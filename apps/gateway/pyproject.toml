@@ -3,7 +3,16 @@ name = "copilot-gateway"
 version = "0.1.0"
 description = "Public API of the copilot."
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi>=0.165,<1", "uvicorn>=0.54,<1"]
+dependencies = [
+    "copilot-eval",
+    "copilot-llm",
+    "copilot-supervisor",
+    "fastapi>=0.165,<1",
+    "langgraph>=1,<2",
+    "pydantic>=2.12,<3",
+    "pyjwt>=2.10,<3",
+    "uvicorn>=0.54,<1",
+]
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]
@@ -11,3 +20,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/copilot_gateway"]
+
+[tool.uv.sources]
+copilot-eval = { workspace = true }
+copilot-llm = { workspace = true }
+copilot-supervisor = { workspace = true }
