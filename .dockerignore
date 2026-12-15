@@ -8,3 +8,4 @@ results
 **/__pycache__
 **/node_modules
 .*_cache
+**/dist

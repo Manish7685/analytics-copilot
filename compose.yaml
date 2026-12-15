@@ -1,5 +1,5 @@
-# Local stack (design §2): the three copilot services. The released SQL and RAG services and the web
-# UI join in COP-5; until then run them on the host. Only the gateway is published, on loopback.
+# Local stack (design §2): web UI, gateway and the two MCP servers. The released SQL and RAG services
+# run on the host for now. The UI (8081) and the gateway (8080) are published, on loopback only.
 x-service: &service
   restart: unless-stopped
   read_only: true
@@ -69,6 +69,18 @@ services:
     healthcheck:
       <<: *health
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8102/health', timeout=4)"]
+
+  web:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      gateway: {condition: service_healthy}
+    ports: ["127.0.0.1:8081:8080"]
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/"]
 
 volumes:
   copilot-var:

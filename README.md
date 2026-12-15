@@ -18,7 +18,7 @@ uv sync
 uv run python -m copilot_warehouse build   # downloads Olist (45 MB, no account) into data/
 uv run pytest
 cp .env.example .env                       # then set COP_INTERNAL_TOKEN
-docker compose up -d --build --wait        # gateway on http://127.0.0.1:8080/v1/health
+docker compose up -d --build --wait        # UI on http://127.0.0.1:8081, gateway on 8080
 ```
 
 ## Ask a question (terminal)
