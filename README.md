@@ -87,6 +87,9 @@ uv run python -m copilot_eval score --split dev               # report.md from t
 The test split is frozen (hash in `eval/questions/test_freeze.json`) and `run --split test` refuses to start
 if it changes. Use `--split adversarial` for the adversarial questions.
 
+Reports: [`docs/reports/COP_technical_report.md`](docs/reports/COP_technical_report.md) (routing
+results) and [`docs/reports/COP-4_security.md`](docs/reports/COP-4_security.md) (attacks and faults).
+
 ## Data licence
 
 The [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) is
