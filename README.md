@@ -51,6 +51,17 @@ uv run python -m copilot_gateway
 
 Result rows are returned only after the approval gate has cleared them.
 
+### Web UI
+
+With the gateway running (Node 24):
+
+```sh
+cd apps/web && npm ci && npm run dev   # http://localhost:5173, proxies /v1 to the gateway
+```
+
+It shows each step as it happens, asks for approval when the gate pauses a run, and displays the
+result with a chart, cited sources, the SQL, and each call's tokens, time and cost.
+
 ## Question set
 
 Drafting needs `COP_GEMINI_API_KEY` and the Version-Aware RAG API (`vrag serve`) on port 8000.
