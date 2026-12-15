@@ -50,6 +50,19 @@ Answer with one JSON object: {{"kind": str, "data_question": str, "docs_query": 
 
 SQL_SYSTEM = f"""Write one DuckDB SELECT query that answers the question.
 {NOTES}
+Rules:
+- Do exactly what the question states: apply any rounding it names with ROUND(value, n), use the
+  filters, groups, labels and ordering it names, and keep to the columns it asks for.
+- Every ranking ("top N", "highest", "shortest") needs ORDER BY on the ranked value, then a
+  deterministic tie-break (the group key), and LIMIT N.
+- One-to-many tables (order_items, order_payments, order_reviews) repeat an order's rows. Before you
+  sum or average a value that belongs to the order, reduce to one row per order (a subquery or CTE
+  with GROUP BY order_id or SELECT DISTINCT), then join. Do not count an order twice.
+- For a duration between two timestamps use date_diff('day', start, end), and keep only the rows
+  where both timestamps are not NULL. For a period such as a year or month, filter on the timestamp
+  the question names.
+- "Customers" as people means COUNT(DISTINCT customer_unique_id), never customer_id.
+- Use only tables and columns in the schema. DuckDB syntax (strftime, date_trunc, QUALIFY, FILTER).
 Answer with one JSON object: {{"sql": str}}."""
 
 
