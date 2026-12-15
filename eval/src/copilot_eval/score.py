@@ -25,7 +25,7 @@ SEED = 0
 
 @dataclass(frozen=True)
 class Prices:
-    input_usd_per_m: float = 0.25  # gemini-3.1-flash-lite list price: check before reporting
+    input_usd_per_m: float = 0.25  # Flash-Lite list price, checked 2026-12-15
     output_usd_per_m: float = 1.50
     cpu_usd_per_hour: float = 0.10  # the assumed instance that would serve the small model
 
