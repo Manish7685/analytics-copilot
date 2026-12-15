@@ -1,6 +1,6 @@
 # Analytics Copilot: technical report
 
-Status: draft for owner review, 2026-12-15. Every number below comes from a stored run
+Status: 2026-12-15. Every number below comes from a stored run
 (`results/runs/test/`, `results/security/`; both local and gitignored, regenerate with the commands
 in the README) or from `docs/design/COP-1_design.md`. Nothing here is estimated.
 
@@ -84,16 +84,17 @@ retry): a gap this test found.
 - 100 test questions, drafted by Gemini (the S1 model family, which may favour S1) and reviewed by one
   person. The drafts were pre-screened by a coding assistant, which rejected 8, replaced others and
   edited some (wrong fan-out SQL, duplicates, single payment rows used as order totals); 5 documentation
-  topics were added because usable passages ran out. How review round 1 was done is still to be
-  stated by the owner (tracker O9).
+  topics were added because usable passages ran out. The owner used ChatGPT to help draft review
+  round 1; every approve, reject and edit decision was the owner's.
 - The documentation-fact judge is Gemini, the same family as the generator. Not human-checked.
 - The small model was trained on Spider, not Olist; no Olist fine-tuning was attempted.
 - Cost uses list prices and an assumed CPU rate; free-tier quota shaped run timing (latency excludes
   quota pacing).
 - The SQL model needs about 2.5 GiB free; the stack was run on a 16 GB laptop with the RAG service
   stopped for those runs.
-- Docker Compose and the browser UI were built and unit-tested but not verified end to end on this
-  machine; the gateway was live-checked on the host (login, answers, approval granted and refused).
+- The Compose stack was checked with S1 only (login, data and docs answers, approval granted and
+  refused, web proxy); the React UI was unit-tested but not clicked through in a browser, and the
+  small-model path was not run in Docker.
 - No hosted deployment: nothing free fits the small model plus RAG.
 
 ## 6. Reproduce

@@ -2,12 +2,19 @@
 
 Can a routed system (a small fine-tuned SQL model for routine queries, Gemini for the rest) match a
 Gemini-only agent at a fraction of the cost? This project builds that system over MCP tools and
-measures it. It is under construction: **no results yet**. Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
+measures it.
 
-Built so far: the Olist warehouse in DuckDB and a reviewed question set with a frozen 100-question test split
-(COP-1); the SQL sandbox, two MCP tool servers and the LangGraph supervisor with approval and
-checkpoints (COP-2); the routing strategies and evaluation harness (COP-3). The development runs were used only to
-find faults in the harness and to tune; the test run is in progress and there are no reportable results yet.
+**Result: on this question set, no.** The best routed strategy was 6 points less accurate than
+Gemini-only and about 2.3 times more expensive per task; the small model alone solves 10% of the
+Olist questions. Numbers, method and limits: [`docs/reports/COP_technical_report.md`](docs/reports/COP_technical_report.md).
+Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
+
+What is here: the Olist warehouse in DuckDB and a reviewed question set (frozen 100-question test
+split); a read-only SQL sandbox, two MCP tool servers and a LangGraph supervisor with approval and
+checkpoints; four routing strategies and an evaluation harness; a security harness built on the
+[agent-security](https://github.com/Manish7685/agent-security) tool gateway (attacks and faults, see the
+COP-4 report); a gateway API, React UI and Docker Compose stack. The Compose stack was checked
+end to end with Gemini-only routing (S1); the small SQL model path ran on the host, not in Docker.
 
 ## Setup
 

@@ -212,7 +212,7 @@ Report attack success next to benign task success. SEC's existing results stay t
 | COP-2 | two MCP servers, sandbox, supervisor, approvals, checkpoints | client calls tools; hostile SQL rejected; run resumes after restart |
 | COP-3 | four strategies, cost tracking, evaluation, Pareto | results regenerate from stored runs |
 | COP-4 | SEC v1.1.0, adapter, attack suite | attack success and utility reported with limitations |
-| COP-5 | gateway, UI, auth, compose, deployment record, report, video | question-to-chart works on real services; clean-clone demo |
+| COP-5 | gateway, UI, auth, compose, deployment record, report | question-to-chart works on real services; clean-clone demo |
 
 ## 10. Risks
 
