@@ -22,6 +22,7 @@ FROM ${PYTHON_IMAGE}
 ARG MODULE
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 HOST=0.0.0.0 MODULE=${MODULE}
-RUN useradd --uid 10001 --create-home app
+RUN useradd --uid 10001 --create-home app \
+    && install -d -o app /var/lib/copilot
 USER app
 CMD ["sh", "-c", "exec python -m \"$MODULE\""]

@@ -19,8 +19,22 @@ services:
       context: .
       dockerfile: docker/python.Dockerfile
       args: {PACKAGE: copilot-gateway, MODULE: copilot_gateway}
+    # Without the secrets, the key and a built warehouse the gateway answers only /v1/health.
     environment:
       PORT: "8080"
+      COP_JWT_SECRET: ${COP_JWT_SECRET:-}
+      COP_DEMO_PASSWORD: ${COP_DEMO_PASSWORD:-}
+      COP_GEMINI_API_KEY: ${COP_GEMINI_API_KEY:-}
+      COP_INTERNAL_TOKEN: ${COP_INTERNAL_TOKEN}
+      COP_DB: /data/olist.duckdb
+      COP_VAR: /var/lib/copilot
+      COP_S3_THRESHOLD_FILE: /questions/s3_threshold.json
+      MCP_SQL_URL: http://mcp-sql:8101/mcp
+      MCP_DOCS_URL: http://mcp-docs:8102/mcp
+    volumes:
+      - ./data:/data:ro
+      - ./eval/questions:/questions:ro
+      - copilot-var:/var/lib/copilot
     ports: ["127.0.0.1:8080:8080"]
     healthcheck:
       <<: *health
@@ -55,3 +69,6 @@ services:
     healthcheck:
       <<: *health
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8102/health', timeout=4)"]
+
+volumes:
+  copilot-var:
