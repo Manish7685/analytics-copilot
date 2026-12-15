@@ -27,6 +27,7 @@ KEPT = (
 )  # fmt: skip
 _INFRASTRUCTURE = re.compile(
     r"(sql_api|rag_api) (401|403|429|5\d\d|unavailable)|ExceptionGroup|ConnectError"
+    r"|failed: LLMError"  # Gemini refused or failed the request after its retries
 )
 
 

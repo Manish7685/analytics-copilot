@@ -22,7 +22,7 @@ from copilot_eval.score import (
     task_correct,
     tune_s3,
 )
-from copilot_llm import LLMResult, QuotaExceeded
+from copilot_llm import LLMError, LLMResult, QuotaExceeded
 from copilot_supervisor.graph import Settings
 from copilot_warehouse.results import results_match
 from test_supervisor import PLAN, FakeLLM, FakeTools
@@ -156,11 +156,17 @@ def test_evaluate_resumes_and_stops_on_infrastructure_trouble(
         def complete(self, prompt: str, **kwargs: Any) -> LLMResult:
             raise QuotaExceeded("done for today")
 
+    class GeminiDown(FakeLLM):
+        def complete(self, prompt: str, **kwargs: Any) -> LLMResult:
+            raise LLMError("Gemini request failed with status 429")
+
     with pytest.raises(InfrastructureError, match="503"):
         asyncio.run(go(FakeLLM(PLAN), Unavailable()))
     with pytest.raises(QuotaExceeded):
         asyncio.run(go(NoQuota(PLAN), FakeTools()))
-    assert load_runs(path) == []  # neither was recorded as an answer
+    with pytest.raises(InfrastructureError, match="LLMError"):
+        asyncio.run(go(GeminiDown(PLAN), FakeTools()))
+    assert load_runs(path) == []  # none was recorded as an answer
     assert asyncio.run(go(FakeLLM(PLAN), FakeTools())) == 2  # approved items only
     assert asyncio.run(go(FakeLLM(PLAN), FakeTools())) == 0
     records = load_runs(path)
