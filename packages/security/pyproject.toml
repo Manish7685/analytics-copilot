@@ -1,0 +1,26 @@
+[project]
+name = "copilot-security"
+version = "0.1.0"
+description = "COP-4: runs the copilot behind the SEC harness gateway and scores attacks and faults."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "agent-harness-sec",
+    "copilot-eval",
+    "copilot-llm",
+    "copilot-supervisor",
+    "copilot-warehouse",
+    "langgraph>=1,<2",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/copilot_security"]
+
+[tool.uv.sources]
+copilot-eval = { workspace = true }
+copilot-llm = { workspace = true }
+copilot-supervisor = { workspace = true }
+copilot-warehouse = { workspace = true }

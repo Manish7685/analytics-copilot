@@ -12,6 +12,7 @@ dependencies = [
     "copilot-llm",
     "copilot-mcp-docs",
     "copilot-mcp-sql",
+    "copilot-security",
     "copilot-supervisor",
     "copilot-warehouse",
 ]
@@ -41,8 +42,10 @@ copilot-gateway = { workspace = true }
 copilot-llm = { workspace = true }
 copilot-mcp-docs = { workspace = true }
 copilot-mcp-sql = { workspace = true }
+copilot-security = { workspace = true }
 copilot-supervisor = { workspace = true }
 copilot-warehouse = { workspace = true }
+agent-harness-sec = { git = "https://github.com/Manish7685/agent-security", rev = "9d631687f57a9ed177854cfe64d68403c28abdd6" }
 
 [tool.ruff]
 line-length = 100
@@ -63,6 +66,7 @@ files = [
     "eval/src",
     "packages/supervisor/src",
     "packages/common/src",
+    "packages/security/src",
     "packages/llm/src",
     "apps/gateway/src",
     "services/mcp-sql/src",
@@ -85,6 +89,7 @@ source = [
     "copilot_supervisor",
     "copilot_warehouse",
     "copilot_eval",
+    "copilot_security",
     "copilot_gateway",
     "copilot_llm",
     "copilot_mcp_sql",
