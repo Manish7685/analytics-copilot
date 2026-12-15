@@ -64,7 +64,7 @@ and accuracy: S1 and S2. Retrieval was shared by all strategies (recall 0.833, M
 Adversarial and ambiguous questions: 85% handled as expected (clarify or refuse) in all four
 strategies, since the planner decides these before any SQL is written.
 
-**Reading.** S2 shows the small model alone is unusable here (45% of runs failed, mostly wrong tables
+**Reading.** S2 shows the small model alone is unusable here (45% of runs failed; a dev diagnostic found mostly wrong tables
 or columns). S3 and S4 recover most of the accuracy but fall back to Gemini 85% and 68% of the time,
 and S3's two small-model calls cost more than they save. Only S1 and S2 are Pareto-optimal, and S2's
 accuracy is too low to be a real option. Per-task cost is a fraction of a cent everywhere, so cost
