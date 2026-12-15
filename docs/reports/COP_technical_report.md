@@ -92,9 +92,9 @@ retry): a gap this test found.
   quota pacing).
 - The SQL model needs about 2.5 GiB free; the stack was run on a 16 GB laptop with the RAG service
   stopped for those runs.
-- The Compose stack was checked with S1 only (login, data and docs answers, approval granted and
-  refused, web proxy); the React UI was unit-tested but not clicked through in a browser, and the
-  small-model path was not run in Docker.
+- The Compose stack and the React UI were checked end to end with S1 only (scripted headless Chrome:
+  login, a question, the step list, result table and chart, the approval prompt and a refusal; plus
+  API checks of approval granted). The small-model path was not run in Docker.
 - No hosted deployment: nothing free fits the small model plus RAG.
 
 ## 6. Reproduce

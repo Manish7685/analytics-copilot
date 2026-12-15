@@ -13,8 +13,9 @@ What is here: the Olist warehouse in DuckDB and a reviewed question set (frozen 
 split); a read-only SQL sandbox, two MCP tool servers and a LangGraph supervisor with approval and
 checkpoints; four routing strategies and an evaluation harness; a security harness built on the
 [agent-security](https://github.com/Manish7685/agent-security) tool gateway (attacks and faults, see the
-COP-4 report); a gateway API, React UI and Docker Compose stack. The Compose stack was checked
-end to end with Gemini-only routing (S1); the small SQL model path ran on the host, not in Docker.
+COP-4 report); a gateway API, React UI and Docker Compose stack. The Compose stack and the web UI were checked
+end to end in a real browser with Gemini-only routing (S1): login, question, steps, result table and chart,
+and the approval prompt with a refusal. The small SQL model path ran on the host, not in Docker.
 
 ## Setup
 
