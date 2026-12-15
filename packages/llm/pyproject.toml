@@ -5,6 +5,7 @@ description = "Gemini client with response cache, rate pacing and token accounti
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "google-genai>=2,<4",
+    "httpx2>=2,<3",
     "pydantic>=2.12,<3",
     "tzdata>=2025.2 ; sys_platform == 'win32'",
 ]

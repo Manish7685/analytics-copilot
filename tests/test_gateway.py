@@ -132,7 +132,9 @@ def test_runs_need_a_valid_token_and_a_known_run(client: TestClient) -> None:
         assert client.get(path, headers=headers).status_code == 404
     url = "/v1/runs/s2-missing/approval"
     assert client.post(url, json={"approved": True}, headers=headers).status_code == 404
-    assert client.post("/v1/runs", json={"question": "x" * 1001}, headers=headers).status_code == 422
+    assert (
+        client.post("/v1/runs", json={"question": "x" * 1001}, headers=headers).status_code == 422
+    )
 
 
 def test_wrong_passwords_are_refused_then_limited(client: TestClient) -> None:

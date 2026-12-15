@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
+import httpx2
 from google import genai
 from google.genai import errors, types
 
@@ -120,6 +121,11 @@ class GeminiClient:
                 if e.code not in RETRY_CODES or attempt == self.max_attempts:
                     # The API's message can echo the request; keep only the code.
                     raise LLMError(f"Gemini request failed with status {e.code}") from None
+                self._sleep(min(60.0, 5.0 * 2**attempt))
+                continue
+            except httpx2.TransportError as e:  # dropped or refused connection, timeout
+                if attempt == self.max_attempts:
+                    raise LLMError(f"Gemini request failed: {type(e).__name__}") from None
                 self._sleep(min(60.0, 5.0 * 2**attempt))
                 continue
             if not response.text:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -187,10 +187,14 @@ class RunService:
             try:
                 async with run.changed:
                     await asyncio.wait_for(
-                        run.changed.wait_for(lambda: len(run.events) > sent), keepalive_s
+                        run.changed.wait_for(_longer_than(run.events, sent)), keepalive_s
                     )
             except TimeoutError:
                 yield None
+
+
+def _longer_than(events: list[dict[str, Any]], count: int) -> Callable[[], bool]:
+    return lambda: len(events) > count
 
 
 def _step(update: Any) -> dict[str, Any]:

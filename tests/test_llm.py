@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx2
 import pytest
 from copilot_llm import GeminiClient, LLMError, QuotaExceeded
 from google.genai import errors
@@ -47,6 +48,13 @@ def test_retries_then_succeeds_and_counts_every_attempt(tmp_path: Path) -> None:
     models = FakeModels(api_error(429), api_error(503), response())
     assert client(tmp_path, models).complete("q").text == "ok"
     assert '": 3' in (tmp_path / "ledger.json").read_text()
+
+
+def test_dropped_connections_are_retried_then_reported(tmp_path: Path) -> None:
+    dropped = httpx2.RemoteProtocolError("Server disconnected")
+    assert client(tmp_path, FakeModels(dropped, response())).complete("q").text == "ok"
+    with pytest.raises(LLMError, match="RemoteProtocolError"):
+        client(tmp_path, FakeModels(*[dropped] * 4)).complete("another")
 
 
 def test_non_retryable_error_hides_the_api_message(tmp_path: Path) -> None:
