@@ -1,7 +1,7 @@
 # Analytics Copilot: technical report
 
 Status: 2026-12-15. Every number below comes from a stored run
-(`results/runs/test/`, `results/security/`; both local and gitignored, regenerate with the commands
+(`docs/evidence/test/`, a row-stripped copy of the local `results/runs/test/`; security: `results/security/`, local; regenerate with the commands
 in the README) or from `docs/design/COP-1_design.md`. Nothing here is estimated.
 
 ## 1. Question and answer

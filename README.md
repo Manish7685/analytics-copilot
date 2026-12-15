@@ -106,3 +106,11 @@ never baked into an image. Gold answers in `eval/questions/` are derived from it
 licence. Documentation quotes are from the DuckDB documentation (MIT).
 
 Code: MIT, see [`LICENSE`](LICENSE).
+
+## Stored evidence
+
+`docs/evidence/test/` and `docs/evidence/adversarial/` hold the per-question runs behind the report tables
+(`summary.json` has per-question correctness, accuracy, CIs and cost). Olist result rows are replaced by a row
+count because the dataset is CC BY-NC-SA and is never committed, so re-scoring needs the data (see above);
+the tables themselves read from `summary.json`. Regenerate the copy with
+`python eval/scripts/export_evidence.py`. The dev split is not included: its runs predate the scoring fixes.
