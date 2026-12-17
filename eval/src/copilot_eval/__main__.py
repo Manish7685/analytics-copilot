@@ -15,6 +15,7 @@ from copilot_supervisor.graph import Settings
 from copilot_supervisor.tools import McpTools
 from copilot_warehouse.db import connect_readonly
 
+from copilot_eval import ceiling
 from copilot_eval.draft import DocsSearch, draft_all
 from copilot_eval.evaluate import InfrastructureError, evaluate, load_runs
 from copilot_eval.gold import verify_gold
@@ -22,7 +23,18 @@ from copilot_eval.items import QuestionItem, load_items, missing_counts, save_it
 from copilot_eval.review import apply_sheet, export_sheet, freeze, test_split_hash
 from copilot_eval.score import Prices, llm_judge, report, summarise, tune_s3
 
-COMMANDS = ("draft", "export", "apply", "verify", "status", "freeze", "run", "tune", "score")
+COMMANDS = (
+    "draft",
+    "export",
+    "apply",
+    "verify",
+    "status",
+    "freeze",
+    "run",
+    "tune",
+    "score",
+    "ceiling",
+)
 STRATEGIES = ("s1", "s2", "s3", "s4")
 
 
@@ -119,6 +131,19 @@ def _score(args: argparse.Namespace, items: list[QuestionItem]) -> int:
     return 0
 
 
+def _ceiling(args: argparse.Namespace) -> int:
+    folder = args.runs / args.split
+    summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    runs = {s: {r["id"]: r for r in load_runs(folder / f"{s}.jsonl")} for s in summary}
+    text = ceiling.report(summary, runs)
+    (folder / "ceiling.md").write_text(text, encoding="utf-8", newline="\n")
+    (folder / "pareto.svg").write_text(
+        ceiling.figure(summary, runs), encoding="utf-8", newline="\n"
+    )
+    print(text)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -131,6 +156,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _tune(args, items)
     if args.command == "score":
         return _score(args, items)
+    if args.command == "ceiling":
+        return _ceiling(args)
     if args.command == "verify":
         problems = verify_gold(connect_readonly(args.db), items)
         print("\n".join(problems) or f"{sum(bool(i.gold_sql) for i in items)} gold answers match")

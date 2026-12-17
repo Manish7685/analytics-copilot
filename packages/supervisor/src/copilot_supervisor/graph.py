@@ -52,6 +52,7 @@ class Settings:
     db_path: Path
     strategy: Strategy = "s2"
     docs_k: int = 4
+    docs_retries: int = 1  # search is read-only, so a repeat is safe
     timeout_s: float = 5.0
     row_cap: int = 1000
     budget_usd: float = 0.05  # per run; an escalation beyond it needs approval
@@ -128,11 +129,16 @@ def build_graph(
     async def docs(state: State) -> State:
         query = state["plan"]["docs_query"] or state["question"]
         start = time.perf_counter()
-        try:
-            chunks = await tools.search_docs(query, DOCS_VERSION, settings.docs_k)
-        except ToolFailure as e:
-            return {"status": "failed", "error": str(e)}
+        for attempt in range(1, settings.docs_retries + 2):
+            try:
+                chunks = await tools.search_docs(query, DOCS_VERSION, settings.docs_k)
+                break
+            except ToolFailure as e:
+                if attempt > settings.docs_retries:
+                    return {"status": "failed", "error": str(e)}
         record = {"node": "docs", "provider": "rag", "latency_s": time.perf_counter() - start}
+        if attempt > 1:
+            record["attempts"] = attempt
         return {"chunks": chunks, "calls": [record]}
 
     def data_question(state: State) -> str:

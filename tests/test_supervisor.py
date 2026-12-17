@@ -130,6 +130,21 @@ def test_docs_failure_is_reported(small_db: Path, tmp_path: Path) -> None:
     assert out["status"] == "failed" and "search_docs" in out["error"]
 
 
+class FlakyDocs(FakeTools):
+    async def search_docs(self, query: str, version: str, k: int) -> list[dict[str, Any]]:
+        self.calls += 1
+        if self.calls == 1:
+            raise ToolFailure("search_docs: blip")
+        return await super().search_docs(query, version, k)
+
+
+def test_one_docs_failure_is_retried(small_db: Path, tmp_path: Path) -> None:
+    tools = FlakyDocs()
+    out = run(small_db, tmp_path, FakeLLM({"kind": "docs"}), tools)
+    assert out["status"] == "answered" and tools.calls == 2
+    assert next(c for c in out["calls"] if c["node"] == "docs")["attempts"] == 2
+
+
 def test_export_waits_for_approval_then_resumes(small_db: Path, tmp_path: Path) -> None:
     llm, tools = FakeLLM({**PLAN, "export": True}), FakeTools()
     paused = run(small_db, tmp_path, llm, tools)

@@ -5,6 +5,7 @@ order and customer ids) are replaced by their row count. Everything the report t
 (per-question correctness, SQL, status, token and cost fields, latency) is kept.
 Usage: python eval/scripts/export_evidence.py
 """
+
 from __future__ import annotations
 
 import json
@@ -31,7 +32,9 @@ def main() -> None:
         for f in (SRC / split).iterdir():
             if f.suffix == ".jsonl":
                 lines = f.read_text(encoding="utf-8").splitlines()
-                (out / f.name).write_text("\n".join(strip(x) for x in lines if x) + "\n", encoding="utf-8")
+                (out / f.name).write_text(
+                    "\n".join(strip(x) for x in lines if x) + "\n", encoding="utf-8"
+                )
             else:
                 shutil.copy2(f, out / f.name)
     print(f"wrote {DST}")

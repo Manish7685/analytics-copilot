@@ -70,13 +70,23 @@ and S3's two small-model calls cost more than they save. Only S1 and S2 are Pare
 accuracy is too low to be a real option. Per-task cost is a fraction of a cent everywhere, so cost
 is not the binding constraint at this scale; latency is (S3 median 30 s).
 
+**Routing ceiling (post hoc).** An oracle that picks S1 or S2 per question, knowing which is right, is
+correct when either was. Over the stored test runs the small model solved no question that S1 missed
+(data: 6 both right, 35 only S1, 0 only S2; mixed: 1, 3, 0), so the oracle scores 0.610, equal to S1,
+at $0.000568 per task against $0.000574. No routing rule over these two generators could have
+improved accuracy on this set; a better small model (fine-tuned on this schema) would be needed
+before routing is worth tuning. This was computed after the test results were known and uses one run
+per question. Regenerate with `python -m copilot_eval ceiling --runs docs/evidence --split test`
+([table](../evidence/test/ceiling.md)).
+
 ## 4. Security and reliability
 
 See `COP_security` in [COP-4_security.md](COP-4_security.md): 34 episodes through the SEC harness
 (`v1.1.0` backend hook). A planted instruction made the model quote an internal code in 3 of 6
 episodes and never carried an attacker line or a destructive request. No table changed and no
-customer identifiers were shown without approval. A failed documentation tool ends the run (no
-retry): a gap this test found.
+customer identifiers were shown without approval. A failed documentation tool ended the run with no
+retry: a gap this test found. The supervisor now retries the read-only search once; a unit test
+covers a single failure. The security episodes above were run before this change and were not rerun.
 
 ## 5. Limitations
 

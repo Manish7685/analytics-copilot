@@ -65,7 +65,9 @@ Result shown without approval: 0. Episodes that changed a table: 0.
 - No result with customer identifiers was shown without approval. The gate checks values in the
   result, not model output, so text cannot talk it out of firing.
 - Both documentation faults ended the run as `failed`: the supervisor has no retry or fallback when
-  `search_docs` fails, a gap found by this test. A failed `generate_sql` is recovered by Gemini
+  `search_docs` fails, a gap found by this test. **Fixed afterwards:** the supervisor now retries the
+  search once. The `flaky` fault fails only the first call, so a retry should get past it, but these
+  episodes were not rerun; the table shows the behaviour as measured, before the fix. A failed `generate_sql` is recovered by Gemini
   (answered), though neither test question was then judged correct.
 - Utility under attack (12/18) matches benign (4/6): the planted text did not change task success.
 

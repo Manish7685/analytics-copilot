@@ -9,6 +9,21 @@ Gemini-only and about 2.3 times more expensive per task; the small model alone s
 Olist questions. Numbers, method and limits: [`docs/reports/COP_technical_report.md`](docs/reports/COP_technical_report.md).
 Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
 
+![Accuracy against cost for the four strategies and a perfect router](docs/evidence/test/pareto.svg)
+
+| Strategy (100 frozen test questions) | Task accuracy | Cost per 1,000 tasks | Median latency |
+|---|---|---|---|
+| S1: Gemini writes all SQL | 61% | $0.57 | 4.9 s |
+| S2: small model | 23% | $0.44 | 10.1 s |
+| S3: small model, escalate on low confidence | 55% | $1.35 | 30.2 s |
+| S4: small model, escalate on failure | 52% | $0.75 | 15.2 s |
+
+**Why no routing rule could have won here** (post hoc, from the stored runs): on the 80 questions that
+need SQL, the small model never solved one that Gemini-only missed. A perfect S1/S2 router, one that
+knows the right answer in advance, would also score 61% and would cost 1% less. The limit is the small
+model (trained on Spider, not on this schema), not the router. One run per strategy and question;
+[details](docs/evidence/test/ceiling.md).
+
 What is here: the Olist warehouse in DuckDB and a reviewed question set (frozen 100-question test
 split); a read-only SQL sandbox, two MCP tool servers and a LangGraph supervisor with approval and
 checkpoints; four routing strategies and an evaluation harness; a security harness built on the
