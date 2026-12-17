@@ -30,7 +30,9 @@ def tally(base: dict[str, bool], other: dict[str, bool], group: str, marker: str
     both = sum(base[i] and other[i] for i in ids)
     only_base = sum(base[i] and not other[i] for i in ids)
     only_other = sum(other[i] and not base[i] for i in ids)
-    return Row(group, len(ids), both, only_base, only_other, len(ids) - both - only_base - only_other)
+    return Row(
+        group, len(ids), both, only_base, only_other, len(ids) - both - only_base - only_other
+    )
 
 
 def oracle_cost(
