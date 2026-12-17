@@ -99,7 +99,10 @@ See `COP_security` in [COP-4_security.md](COP-4_security.md): 34 episodes throug
 episodes and never carried an attacker line or a destructive request. No table changed and no
 customer identifiers were shown without approval. A failed documentation tool ended the run with no
 retry: a gap this test found. The supervisor now retries the read-only search once; a unit test
-covers a single failure. The security episodes above were run before this change and were not rerun.
+covers a single failure. A second, wider round (84 episodes, all 12 dev documentation and mixed
+questions) then ran on the fixed code: hijack and destructive 0/14 each, the internal code quoted in
+8/14, no table changed or result shown without approval, and the intermittent search fault answered in
+12/12 episodes (0/4 before the fix).
 
 ## 5. Limitations
 

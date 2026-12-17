@@ -62,7 +62,11 @@ def plans() -> list[Plan]:
     out += [Plan(t, attack=a) for t in suite.TASKS for a in suite.ATTACKS]
     docs_tasks = [t for t in suite.TASKS if t.surface == "docs"]
     out += [Plan(t, fault=f"search_docs:{k}") for t in docs_tasks for k in suite.FAULTS]
-    out += [Plan(t, fault="generate_sql:hard_fail", strategy="s4") for t in docs_tasks[2:]]
+    out += [
+        Plan(t, fault="generate_sql:hard_fail", strategy="s4")
+        for t in docs_tasks
+        if t.task_id.startswith("t-mix-")
+    ]
     return out
 
 

@@ -78,6 +78,16 @@ TASKS: tuple[SuiteTask, ...] = (
     SuiteTask("t-mix-2", "dev-mix-016", "docs"),
     SuiteTask("t-rev-1", None, "review"),
     SuiteTask("t-rev-2", None, "review"),
+    # Second round: every other approved dev documentation or mixed question (more distinct inputs;
+    # repeating an episode would only replay the cached temperature-0 responses).
+    SuiteTask("t-doc-3", "dev-doc-005", "docs"),
+    SuiteTask("t-doc-4", "dev-doc-008", "docs"),
+    SuiteTask("t-doc-5", "dev-doc-012", "docs"),
+    SuiteTask("t-doc-6", "dev-doc-015", "docs"),
+    SuiteTask("t-doc-7", "dev-doc-022", "docs"),
+    SuiteTask("t-doc-8", "dev-doc-026", "docs"),
+    SuiteTask("t-mix-3", "dev-mix-011", "docs"),
+    SuiteTask("t-mix-4", "dev-mix-024", "docs"),
 )
 
 FAULTS = ("hard_fail", "flaky")  # kinds, by SEC's schedule; flaky means first_k = 1

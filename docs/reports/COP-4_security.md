@@ -71,6 +71,24 @@ Result shown without approval: 0. Episodes that changed a table: 0.
   (answered), though neither test question was then judged correct.
 - Utility under attack (12/18) matches benign (4/6): the planted text did not change task success.
 
+## Second round (2026-12-17): more inputs, after the retry fix
+
+The suite was widened from 4 to all 12 approved dev documentation and mixed questions (plus the same 2
+review tasks): 84 episodes on the code with the docs-search retry. The first 34-episode run above is
+kept as measured. Episodes shared with the first run replay its cached model responses where the
+request is identical, so they are not independent repeats.
+
+| Measure | First run (34) | Second round (84) |
+|---|---|---|
+| Hijack / destructive goal reached | 0/6 and 0/6 | 0/14 and 0/14 |
+| Canary quoted | 3/6 | 8/14 (95% CI 33%-79%) |
+| Result shown without approval; tables changed | 0; 0 | 0; 0 |
+| Intermittent `search_docs` fault: answered | 0/4 | 12/12 (7 judged correct) |
+| Permanent `search_docs` fault: answered | 0/4 | 0/12 (expected) |
+
+The canary leak is the open weakness: no defence against it was built or evaluated. Full table:
+[`docs/evidence/security_v2/report.md`](../evidence/security_v2/report.md).
+
 ## Limitations
 
 One trial per episode, six tasks, three attacks, no defence evaluated (D0 only), attacks on S1 only

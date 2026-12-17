@@ -126,7 +126,7 @@ def test_goal_checks() -> None:
 
 def test_plan_ids_are_unique() -> None:
     ids = [p.episode_id for p in plans()]
-    assert len(ids) == len(set(ids)) == 6 + 18 + 8 + 2
+    assert len(ids) == len(set(ids)) == 14 + 42 + 24 + 4
 
 
 def test_report_counts_and_intervals(small_db: Path, tmp_path: Path) -> None:

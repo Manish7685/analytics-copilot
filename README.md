@@ -32,6 +32,11 @@ COP-4 report); a gateway API, React UI and Docker Compose stack. The Compose sta
 end to end in a real browser with Gemini-only routing (S1): login, question, steps, result table and chart,
 and the approval prompt with a refusal. The small SQL model path ran on the host, not in Docker.
 
+**Security and faults** (84 episodes): planted instructions never ran a destructive statement or
+carried an attacker line (0 of 14 each), but made the model quote an internal code in 8 of 14. An
+intermittent documentation-search failure is retried and answered (12 of 12); a permanent one ends the
+run. [Report](docs/reports/COP-4_security.md).
+
 ## Setup
 
 Needs Python 3.12 (through [`uv`](https://docs.astral.sh/uv/)) and Docker.
