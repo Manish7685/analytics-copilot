@@ -79,6 +79,19 @@ before routing is worth tuning. This was computed after the test results were kn
 per question. Regenerate with `python -m copilot_eval ceiling --runs docs/evidence --split test`
 ([table](../evidence/test/ceiling.md)).
 
+**A better SQL prompt did not help (follow-up).** The S1 dev failures suggested rules on rounding,
+tie-breaks, one-to-many joins, NULL dates and counting customers (prompt v2, branch `prompt-v2`).
+The prompt was written from dev failures, committed, and then run once on the 70 test data questions:
+
+| Data questions, S1 | v1 (shipped) | v2 | Gained / lost | McNemar p |
+|---|---|---|---|---|
+| Dev (used to write v2) | 16 / 28 | 21 / 28 | 6 / 1 | 0.125 |
+| Test | 41 / 70 | 41 / 70 | 7 / 7 | 1.0 |
+
+The dev gain did not carry over, so v1 stays. Both versions were scored with the same scorer on
+`gemini-3.1-flash-lite`; docs and mixed questions were not rerun. Raw runs (result rows removed):
+[`docs/evidence/prompt_v2/`](../evidence/prompt_v2/).
+
 ## 4. Security and reliability
 
 See `COP_security` in [COP-4_security.md](COP-4_security.md): 34 episodes through the SEC harness
