@@ -135,7 +135,7 @@ class FakeLLM:
         self.n = 0
 
     def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
+        self, prompt: str, *, system: str | None = None, json_output: bool = False, **_: Any
     ) -> LLMResult:
         self.n += 1
         out: list[dict[str, Any]]

@@ -61,7 +61,10 @@ def backend_from(env: Mapping[str, str]) -> Backend | None:
             service = RunService(
                 {
                     s: build_graph(
-                        llm, tools, Settings(db, strategy=s, s3_threshold=threshold), saver
+                        llm,
+                        tools,
+                        Settings(db, strategy=s, s3_threshold=threshold, summarize_data=True),
+                        saver,
                     )
                     for s in get_args(Strategy)
                 }

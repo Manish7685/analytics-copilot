@@ -1,6 +1,7 @@
 """The supervisor graph (design §2.2, §3).
 
 plan -> docs -> (answer | generate) ; generate -> validate -> execute -> gate -> answer
+A failure in validate or execute goes to escalate (S3, S4) or repair (S5), then back to validate.
 
 State is checkpointed after every node, so a killed process resumes from the last completed node,
 including a run waiting for approval. ``interrupt`` re-runs its node on resume, so the nodes that
@@ -44,7 +45,11 @@ DOCS_VERSION = "1.4"
 # S1: Gemini writes all SQL. S2: small model; Gemini only if it returns no SQL at all.
 # S3: small model; Gemini when the confidence score is low or the SQL fails.
 # S4: small model; Gemini on a validation error, execution error, timeout or empty result.
-Strategy = Literal["s1", "s2", "s3", "s4"]
+# S5: Gemini with execution feedback. The greedy query (S1's) plus ``samples - 1`` sampled ones
+#     are run; the result most of them agree on wins (execution-guided self-consistency). If none
+#     returns rows, the greedy query goes on, and on a validation error, execution error or empty
+#     result Gemini gets its SQL and the error back to rewrite it (``repair_attempts`` times).
+Strategy = Literal["s1", "s2", "s3", "s4", "s5"]
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,12 @@ class Settings:
     input_usd_per_m: float = 0.25  # list price, re-checked at COP-3
     output_usd_per_m: float = 1.50
     s3_threshold: float = 0.5  # tuned on the dev split
+    repair_attempts: int = 1  # S5 only
+    samples: int = 5  # S5: queries voted on, the greedy one included (fixed before any run)
+    sample_temperature: float = 0.7
+    # Data questions: also ask Gemini for a short answer from the approved rows. Off in the
+    # evaluation so that every strategy's cost and latency compare like for like.
+    summarize_data: bool = False
 
 
 class State(TypedDict, total=False):
@@ -70,7 +81,11 @@ class State(TypedDict, total=False):
     sql: str | None  # as written by the generator
     final_sql: str  # what runs
     fallback: str  # why the small model's answer was replaced; empty if it was not
-    confidence: float  # S3 only
+    confidence: float  # S3: agreement score; S5: share of candidates behind the chosen result
+    candidates: list[str]  # S5: every query voted on, greedy first
+    votes: list[int]  # S5: per candidate, its result group (-1: failed or empty)
+    repairs: int  # S5: repairs used so far
+    repair_error: str  # S5: why the last SQL failed, while a repair is pending
     result: dict[str, Any] | None
     calls: Annotated[list[dict[str, Any]], operator.add]  # every model and tool call, for cost
     approvals: Annotated[list[dict[str, Any]], operator.add]
@@ -99,9 +114,16 @@ def build_graph(
     checkpointer: BaseCheckpointSaver[str],
 ) -> CompiledStateGraph[State, None, State, State]:
     async def ask[M: BaseModel](
-        node: str, model: type[M], prompt: str, system: str
+        node: str, model: type[M], prompt: str, system: str, sample: int = 0
     ) -> tuple[M, dict[str, Any]]:
-        result = await asyncio.to_thread(llm.complete, prompt, system=system, json_output=True)
+        result = await asyncio.to_thread(
+            llm.complete,
+            prompt,
+            system=system,
+            json_output=True,
+            temperature=settings.sample_temperature if sample else 0.0,
+            sample=sample,
+        )
         record = {
             "node": node,
             "provider": "gemini",
@@ -212,9 +234,67 @@ def build_graph(
             update["fallback"] = "low_confidence" if sql else "no_sql"
         return update
 
+    def try_gemini(sql: str) -> QueryResult | None:
+        try:
+            con = connect_readonly(settings.db_path)
+            try:
+                r = run_sql(con, sql, timeout_s=settings.timeout_s, row_cap=settings.row_cap)
+            finally:
+                con.close()
+        except SandboxError:
+            return None
+        return r if r.rows else None
+
+    async def voted_sql(state: State) -> State:
+        """S5: the result most candidates agree on wins; ties go to the earliest (greedy first)."""
+        first = await gemini_sql(state)
+        if first.get("status") or settings.samples <= 1:
+            return first
+        candidates, calls = [first.get("sql") or ""], list(first["calls"])
+        prompt = prompts.sql_prompt(data_question(state))
+        for i in range(1, settings.samples):
+            try:
+                out, record = await ask("generate", prompts.Sql, prompt, prompts.SQL_SYSTEM, i)
+            except QuotaExceeded:
+                raise
+            except (LLMError, ValidationError) as e:
+                # Usage unknown, so the task's cost is unknown; the evaluation stops on LLMError.
+                error = f"SQL sample failed: {type(e).__name__}"
+                calls.append({"node": "generate", "provider": "gemini", "error": error})
+                continue
+            candidates.append(out.sql)
+            calls.append({**record, "sample": i})
+        results = [await asyncio.to_thread(try_gemini, sql) for sql in candidates]
+        votes: list[int] = []
+        heads: list[QueryResult] = []  # one result per group
+        for r in results:
+            if r is None:
+                votes.append(-1)
+                continue
+            group = next(
+                (g for g, h in enumerate(heads) if results_match(h.rows, r.rows, ordered=False)),
+                len(heads),
+            )
+            if group == len(heads):
+                heads.append(r)
+            votes.append(group)
+        update: State = {"candidates": candidates, "votes": votes, "calls": calls}
+        if not heads:  # nothing ran: the greedy query goes on and may be repaired
+            return {**first, **update, "calls": calls}
+        sizes = [votes.count(g) for g in range(len(heads))]
+        best = max(range(len(heads)), key=lambda g: (sizes[g], -votes.index(g)))
+        return {
+            **update,
+            "generator": "gemini",
+            "sql": candidates[votes.index(best)],
+            "confidence": sizes[best] / len(candidates),
+        }
+
     async def generate(state: State) -> State:
         if settings.strategy == "s1":
             return await gemini_sql(state)
+        if settings.strategy == "s5":
+            return await voted_sql(state)
         if settings.strategy == "s3":
             return await confident_sql(state)
         sql, record = await small_sql(data_question(state), prompt_ddl())
@@ -223,11 +303,42 @@ def build_graph(
             update["fallback"] = "no_sql"
         return update
 
+    def can_repair(state: State) -> bool:
+        return (
+            settings.strategy == "s5"
+            and state.get("generator") == "gemini"
+            and state.get("repairs", 0) < settings.repair_attempts
+        )
+
     def fail(state: State, reason: str, message: str) -> State:
-        """S3 and S4 give the small model's failures to Gemini; anything else ends the run."""
+        """S3 and S4 give the small model's failures to Gemini; S5 lets Gemini repair its own;
+        anything else ends the run."""
         if state["generator"] == "small" and settings.strategy in ("s3", "s4"):
             return {"fallback": reason}
+        if can_repair(state):
+            return {"repair_error": message}
         return {"status": "failed", "error": message}
+
+    async def repair(state: State) -> State:
+        """Gemini sees its failed SQL and the error, and writes the query again (S5)."""
+        error = state["repair_error"]
+        try:
+            out, record = await ask(
+                "generate", prompts.Sql,
+                prompts.repair_prompt(data_question(state), state.get("sql") or "", error),
+                prompts.REPAIR_SYSTEM,
+            )  # fmt: skip
+        except QuotaExceeded:
+            raise
+        except (LLMError, ValidationError) as e:
+            return {"status": "failed", "error": f"SQL repair failed: {type(e).__name__}"}
+        record = {**record, "repair_of": state.get("sql"), "repair_error": error}
+        return {
+            "sql": out.sql,
+            "repairs": state.get("repairs", 0) + 1,
+            "repair_error": "",
+            "calls": [record],
+        }
 
     async def escalate(state: State) -> State:
         """The small model gave no SQL: ask Gemini, with approval if the budget would be passed."""
@@ -282,6 +393,8 @@ def build_graph(
             return fail(state, f"execution:{e.code}", f"{e.code}: {e}")
         if not result["rows"] and state["generator"] == "small" and settings.strategy == "s4":
             return {"fallback": "empty_result"}
+        if not result["rows"] and can_repair(state):
+            return {"repair_error": "empty_result: the query ran but returned no rows"}
         return {"result": result}
 
     async def gate(state: State) -> State:
@@ -310,7 +423,7 @@ def build_graph(
 
     async def answer(state: State) -> State:
         result, chunks = state.get("result"), state.get("chunks", [])
-        if state["plan"]["kind"] == "data":
+        if state["plan"]["kind"] == "data" and not settings.summarize_data:
             count = len(result["rows"]) if result else 0
             more = " (truncated)" if result and result["truncated"] else ""
             return {"status": "answered", "answer": f"{count} row(s){more}.", "citations": []}
@@ -338,7 +451,9 @@ def build_graph(
         def choose(state: State) -> str:
             if state.get("status"):
                 return END
-            return "escalate" if pending_escalation(state) else node
+            if pending_escalation(state):
+                return "escalate"
+            return "repair" if state.get("repair_error") else node
 
         return choose
 
@@ -356,18 +471,20 @@ def build_graph(
     for name, node in (
         ("plan", plan), ("docs", docs), ("generate", generate), ("escalate", escalate),
         ("validate", validate), ("execute", execute), ("gate", gate), ("answer", answer),
+        ("repair", repair),
     ):  # fmt: skip
         graph.add_node(name, node)
     graph.add_edge(START, "plan")
     graph.add_conditional_edges("plan", after_plan, ["docs", "generate", END])
     graph.add_conditional_edges("docs", after_docs, ["generate", "answer", END])
     for source, target in (("generate", "validate"), ("validate", "execute"), ("execute", "gate")):
-        graph.add_conditional_edges(source, then(target), ["escalate", target, END])
-    graph.add_conditional_edges(
-        "escalate",
-        lambda state: END if state.get("status") else "validate",
-        ["validate", END],
-    )
+        graph.add_conditional_edges(source, then(target), ["escalate", "repair", target, END])
+    for source in ("escalate", "repair"):
+        graph.add_conditional_edges(
+            source,
+            lambda state: END if state.get("status") else "validate",
+            ["validate", END],
+        )
     graph.add_conditional_edges(
         "gate", lambda state: END if state.get("status") else "answer", ["answer", END]
     )

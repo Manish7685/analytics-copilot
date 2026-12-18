@@ -21,20 +21,34 @@ COUNT = "SELECT count(*) AS n FROM orders"
 
 
 class FakeLLM:
-    def __init__(self, plan: dict[str, Any], sql: str = COUNT) -> None:
-        self.plan, self.sql = plan, sql
+    def __init__(
+        self, plan: dict[str, Any], sql: str = COUNT, fixed: str = COUNT, samples: Any = ()
+    ) -> None:
+        self.plan, self.sql, self.fixed, self.samples = plan, sql, fixed, list(samples)
         self.prompts: list[str] = []
+        self.systems: list[str] = []
+        self.draws: list[tuple[float, int]] = []
 
     def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        json_output: bool = False,
+        temperature: float = 0.0,
+        sample: int = 0,
     ) -> LLMResult:
         self.prompts.append(prompt)
         system = system or ""
+        self.systems.append(system.split()[0] if system else "")
+        self.draws.append((temperature, sample))
         out: dict[str, Any]
         if system.startswith("You plan"):
             out = self.plan
         elif system.startswith("Write one DuckDB"):
-            out = {"sql": self.sql}
+            out = {"sql": self.samples[sample] if self.samples else self.sql}
+        elif system.startswith("Fix one DuckDB"):
+            out = {"sql": self.fixed}
         else:
             out = {"answer": "It does.", "citations": ["c1", "invented"]}
         return LLMResult(json.dumps(out), "fake", 100, 10, 0.0)
@@ -236,6 +250,109 @@ def test_s4_failure_of_the_fallback_ends_the_run(small_db: Path, tmp_path: Path)
     llm = FakeLLM(PLAN, sql="SELECT still_nothing FROM orders")
     out = run(small_db, tmp_path, llm, FakeTools("SELECT nothing FROM orders"), strategy="s4")
     assert out["status"] == "failed" and len(llm.prompts) == 2  # one escalation only
+
+
+@pytest.mark.parametrize(
+    ("bad", "error"),
+    [
+        ("SELECT nothing FROM orders", "bind"),
+        ("SELECT order_id FROM orders WHERE order_status = 'lost'", "empty_result"),
+        ("SELECT 1/0 FROM orders WHERE CAST(order_id AS INTEGER) > 0", "execution"),
+    ],
+)
+def test_s5_repairs_its_own_failed_sql_once(
+    small_db: Path, tmp_path: Path, bad: str, error: str
+) -> None:
+    llm = FakeLLM(PLAN, sql=bad)  # every candidate fails the same way, so none wins a vote
+    out = run(small_db, tmp_path, llm, FakeTools(), strategy="s5")
+    assert (out["status"], out["result"]["rows"], out["repairs"]) == ("answered", [[2]], 1)
+    assert llm.systems == ["You", *["Write"] * 5, "Fix"]
+    assert out["votes"] == [-1] * 5
+    assert "Failed query:\n" + bad in llm.prompts[-1]
+    fix = out["calls"][-1]
+    assert (fix["node"], fix["repair_of"]) == ("generate", bad)  # counted as SQL generation
+    assert fix["repair_error"].startswith(error)
+
+
+def test_s5_gives_up_after_its_repair_budget(small_db: Path, tmp_path: Path) -> None:
+    llm = FakeLLM(PLAN, sql="SELECT nothing FROM orders", fixed="SELECT still_nothing FROM orders")
+    out = run(small_db, tmp_path, llm, FakeTools(), strategy="s5", samples=1)
+    assert out["status"] == "failed" and llm.systems == ["You", "Write", "Fix"]
+    more = FakeLLM(PLAN, sql="SELECT nothing FROM orders", fixed="SELECT nothing FROM orders")
+    folder = tmp_path / "two"
+    folder.mkdir()
+    out = run(small_db, folder, more, FakeTools(), strategy="s5", repair_attempts=2)
+    assert out["status"] == "failed" and more.systems.count("Fix") == 2
+
+
+WRONG = "SELECT 7 AS n"
+BROKEN = "SELECT nothing FROM orders"
+EMPTY = "SELECT order_id FROM orders WHERE order_status = 'lost'"
+
+
+@pytest.mark.parametrize(
+    ("samples", "rows", "votes", "confidence"),
+    [
+        ((WRONG, COUNT, COUNT, WRONG, COUNT), [[2]], [0, 1, 1, 0, 1], 0.6),  # majority wins
+        ((WRONG, COUNT, WRONG, COUNT, BROKEN), [[7]], [0, 1, 0, 1, -1], 0.4),  # tie: greedy
+        ((BROKEN, EMPTY, WRONG, BROKEN, EMPTY), [[7]], [-1, -1, 0, -1, -1], 0.2),  # only one ran
+        (("SELECT count(order_id) FROM orders", COUNT, WRONG, WRONG, WRONG), [[7]], None, 0.6),
+    ],
+)
+def test_s5_votes_on_executed_results(
+    small_db: Path,
+    tmp_path: Path,
+    samples: tuple[str, ...],
+    rows: list[list[int]],
+    votes: list[int] | None,
+    confidence: float,
+) -> None:
+    llm = FakeLLM(PLAN, samples=samples)
+    out = run(small_db, tmp_path, llm, FakeTools(), strategy="s5")
+    assert (out["status"], out["result"]["rows"], out["confidence"]) == (
+        "answered",
+        rows,
+        confidence,
+    )
+    assert out["candidates"] == list(samples) and "repairs" not in out
+    if votes is not None:
+        assert out["votes"] == votes
+    # The greedy query is S1's exact request (cache-shared); the others are numbered draws.
+    assert llm.draws[1:6] == [(0.0, 0), *((0.7, i) for i in range(1, 5))]
+    assert sum(c["node"] == "generate" for c in out["calls"]) == 5  # all costed as SQL
+
+
+def test_s5_with_one_sample_is_s1_plus_repair(small_db: Path, tmp_path: Path) -> None:
+    llm = FakeLLM(PLAN)
+    out = run(small_db, tmp_path, llm, FakeTools(), strategy="s5", samples=1)
+    assert out["result"]["rows"] == [[2]] and llm.systems == ["You", "Write"]
+    assert "candidates" not in out
+
+
+def test_s5_keeps_an_empty_result_it_confirms(small_db: Path, tmp_path: Path) -> None:
+    empty = "SELECT order_id FROM orders WHERE order_status = 'lost'"
+    llm = FakeLLM(PLAN, sql=empty, fixed=empty)
+    out = run(small_db, tmp_path, llm, FakeTools(), strategy="s5")
+    assert (out["status"], out["result"]["rows"], out["repairs"]) == ("answered", [], 1)
+
+
+def test_other_strategies_never_repair(small_db: Path, tmp_path: Path) -> None:
+    llm = FakeLLM(PLAN, sql="SELECT nothing FROM orders")
+    out = run(small_db, tmp_path, llm, FakeTools(), strategy="s1")
+    assert out["status"] == "failed" and "Fix" not in llm.systems and "repairs" not in out
+
+
+def test_data_summary_is_opt_in_and_follows_the_gate(small_db: Path, tmp_path: Path) -> None:
+    llm = FakeLLM(PLAN)
+    out = run(small_db, tmp_path, llm, FakeTools(), summarize_data=True)
+    assert (out["status"], out["answer"], out["citations"]) == ("answered", "It does.", [])
+    assert '"query_result"' in llm.prompts[-1] and out["calls"][-1]["node"] == "answer"
+    refused = FakeLLM({**PLAN, "export": True})
+    folder = tmp_path / "refused"
+    folder.mkdir()
+    run(small_db, folder, refused, FakeTools(), summarize_data=True)
+    out = run(small_db, folder, refused, FakeTools(), resume=False, summarize_data=True)
+    assert out["status"] == "withheld" and len(refused.prompts) == 1  # rows never sent
 
 
 class VaryingTools(FakeTools):

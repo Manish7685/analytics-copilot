@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -42,6 +44,17 @@ def test_cache_tokens_and_no_second_request(tmp_path: Path) -> None:
     again = client(tmp_path, models).complete("hello")
     assert (first.prompt_tokens, first.output_tokens, first.cached) == (7, 5, False)
     assert again.cached and again.text == "ok" and models.calls == 1
+
+
+def test_samples_are_cached_apart_and_greedy_keys_are_unchanged(tmp_path: Path) -> None:
+    models = FakeModels(response("greedy"), response("one"), response("two"))
+    llm = client(tmp_path, models)
+    request = {"model": llm.model, "system": None, "json": False, "prompt": "q"}
+    old_key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+    assert llm.complete("q").text == "greedy"
+    assert (tmp_path / f"{old_key}.json").is_file()  # runs stored before sampling still replay
+    draws = [llm.complete("q", temperature=0.7, sample=i).text for i in (1, 2, 1)]
+    assert draws == ["one", "two", "one"] and models.calls == 3
 
 
 def test_retries_then_succeeds_and_counts_every_attempt(tmp_path: Path) -> None:

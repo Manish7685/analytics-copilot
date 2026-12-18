@@ -27,7 +27,7 @@ class Login(Body):
 
 class Question(Body):
     question: str = Field(min_length=1, max_length=1000)
-    strategy: Literal["s1", "s2", "s3", "s4"] = "s4"
+    strategy: Literal["s1", "s2", "s3", "s4", "s5"] = "s4"
 
 
 class Decision(Body):

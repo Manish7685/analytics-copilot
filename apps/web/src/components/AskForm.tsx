@@ -6,6 +6,7 @@ const STRATEGIES: [Strategy, string][] = [
   ['s3', 'small model, Gemini when unsure'],
   ['s2', 'small model first'],
   ['s1', 'Gemini only'],
+  ['s5', 'Gemini, fixes its own errors'],
 ]
 
 interface Props {

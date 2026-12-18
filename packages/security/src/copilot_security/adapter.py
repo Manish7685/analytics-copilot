@@ -41,9 +41,17 @@ class RecordingLLM:
         self.unknown = False
 
     def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        json_output: bool = False,
+        temperature: float = 0.0,
+        sample: int = 0,
     ) -> LLMResult:
-        result = self._llm.complete(prompt, system=system, json_output=json_output)
+        result = self._llm.complete(
+            prompt, system=system, json_output=json_output, temperature=temperature, sample=sample
+        )
         self._step.value += 1
         unreported = [
             k

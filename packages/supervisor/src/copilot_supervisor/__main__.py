@@ -11,12 +11,12 @@ import json
 import os
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from copilot_llm import GeminiClient
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-from copilot_supervisor.graph import Settings, build_graph
+from copilot_supervisor.graph import Settings, Strategy, build_graph
 from copilot_supervisor.run import run_question
 from copilot_supervisor.tools import McpTools
 
@@ -30,7 +30,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(prog="copilot_supervisor")
     parser.add_argument("question", nargs="?", help="omit with --resume")
     parser.add_argument("--resume", metavar="RUN_ID")
-    parser.add_argument("--strategy", choices=["s1", "s2", "s3", "s4"], default="s4")
+    parser.add_argument("--strategy", choices=list(get_args(Strategy)), default="s4")
     args = parser.parse_args()
     if (args.question is None) == (args.resume is None):
         parser.error("give a question or --resume RUN_ID")
@@ -43,7 +43,7 @@ async def main() -> None:
     )
     Path("var").mkdir(exist_ok=True)
     async with AsyncSqliteSaver.from_conn_string("var/checkpoints.sqlite") as saver:
-        settings = Settings(Path("data/olist.duckdb"), strategy=args.strategy)
+        settings = Settings(Path("data/olist.duckdb"), strategy=args.strategy, summarize_data=True)
         graph = build_graph(llm, tools, settings, saver)
         print(f"run {run_id}")
         out = await run_question(graph, run_id, args.question, ask_in_terminal)

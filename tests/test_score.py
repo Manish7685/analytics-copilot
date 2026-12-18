@@ -13,6 +13,7 @@ from copilot_eval.score import (
     best_threshold,
     compare,
     cost_usd,
+    holm,
     llm_judge,
     mcnemar_p,
     pareto,
@@ -110,6 +111,7 @@ def test_summary_comparison_and_report() -> None:
     assert compare(a, b)["difference"] == -0.75
     text = report({"s1": a, "s2": b})
     assert "s2 minus s1: -0.750" in text and "Pareto-optimal (cost, accuracy): s1" in text
+    assert "Holm over 1: 0.250" in text
     with pytest.raises(ValueError, match="1 missing"):
         summarise(items, right[:3], yes, Prices())
 
@@ -121,6 +123,9 @@ def test_statistics() -> None:
     assert pareto({"a": (1.0, 0.9), "b": (0.5, 0.8), "c": (0.6, 0.7)}) == ["a", "b"]
     assert best_threshold([0.0, 0.5, 1.0], [False, False, True], [True, True, False]) == 1.0
     assert best_threshold([0.0, 1.0], [True, True], [True, True]) == 0.0  # cheapest of equals
+    assert holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])  # monotone in rank
+    assert holm([0.5, 0.9]) == pytest.approx([1.0, 1.0])
+    assert holm([]) == []
 
 
 def test_judge_reads_the_verdict() -> None:

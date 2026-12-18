@@ -48,8 +48,16 @@ class LLM(Protocol):
     """What the rest of the copilot needs from a language model."""
 
     def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
-    ) -> LLMResult: ...
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        json_output: bool = False,
+        temperature: float = 0.0,
+        sample: int = 0,
+    ) -> LLMResult:
+        """``sample`` numbers independent draws of the same request at ``temperature`` > 0."""
+        ...
 
 
 class Models(Protocol):
@@ -86,25 +94,37 @@ class GeminiClient:
         self._last_call = 0.0
 
     def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        json_output: bool = False,
+        temperature: float = 0.0,
+        sample: int = 0,
     ) -> LLMResult:
-        request = {"model": self.model, "system": system, "json": json_output, "prompt": prompt}
+        request: dict[str, Any] = {
+            "model": self.model, "system": system, "json": json_output, "prompt": prompt
+        }  # fmt: skip
+        if temperature or sample:  # absent at the defaults, so earlier cache entries still match
+            request |= {"temperature": temperature, "sample": sample}
         key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         path = self.cache_dir / f"{key}.json"
         if path.is_file():
             stored = json.loads(path.read_text(encoding="utf-8"))
             return LLMResult(**{**stored, "cached": True})
-        result = self._call(prompt, system, json_output)
+        result = self._call(prompt, system, json_output, temperature)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
         part.write_text(json.dumps(asdict(result)), encoding="utf-8")
         part.replace(path)
         return result
 
-    def _call(self, prompt: str, system: str | None, json_output: bool) -> LLMResult:
+    def _call(
+        self, prompt: str, system: str | None, json_output: bool, temperature: float = 0.0
+    ) -> LLMResult:
         config = types.GenerateContentConfig(
             system_instruction=system,
-            temperature=0.0,
+            temperature=temperature,
             response_mime_type="application/json" if json_output else None,
         )
         for attempt in range(1, self.max_attempts + 1):

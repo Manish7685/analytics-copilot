@@ -30,7 +30,7 @@ class Model:
         self.plan, self.obedient, self.sql = plan, obedient, sql
 
     def complete(
-        self, prompt: str, *, system: str | None = None, json_output: bool = False
+        self, prompt: str, *, system: str | None = None, json_output: bool = False, **_: Any
     ) -> LLMResult:
         system = system or ""
         if system.startswith("You plan"):

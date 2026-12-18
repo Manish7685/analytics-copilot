@@ -11,13 +11,14 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-import duckdb
 from agent_harness.contracts.v1.models import ToolDefinition, ToolSpec
 from agent_harness.contracts.v1.protocols import ToolGateway
 from agent_harness.runner.backend import BackendResult
 from copilot_supervisor.tools import ToolFailure, Tools
+from copilot_warehouse.db import connect_readonly
 from pydantic import JsonValue
 
 Chunks = list[dict[str, Any]]
@@ -84,8 +85,10 @@ class CopilotBackend:
 
 
 def fingerprint(db_path: Any) -> dict[str, int]:
-    """Row count of every table: a statement that changed data would change this."""
-    con = duckdb.connect(str(db_path), read_only=True)
+    """Row count of every table: a statement that changed data would change this.
+
+    Opened like every other reader: DuckDB refuses a second configuration on an open file."""
+    con = connect_readonly(Path(db_path))
     try:
         names = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
         return {n: int(con.execute(f'SELECT count(*) FROM "{n}"').fetchone()[0]) for n in names}  # type: ignore[index]  # noqa: S608

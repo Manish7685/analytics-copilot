@@ -23,7 +23,7 @@ from copilot_eval.items import QuestionItem
 MAX_STORED_ROWS = 200
 KEPT = (
     "status", "sql", "final_sql", "generator", "fallback", "confidence", "calls", "approvals",
-    "answer", "citations", "error",
+    "answer", "citations", "error", "repairs", "candidates", "votes",
 )  # fmt: skip
 _INFRASTRUCTURE = re.compile(
     r"(sql_api|rag_api) (401|403|429|5\d\d|unavailable)|ExceptionGroup|ConnectError"

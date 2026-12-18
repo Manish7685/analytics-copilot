@@ -130,6 +130,17 @@ def mcnemar_p(a: Sequence[bool], b: Sequence[bool]) -> float:
     return min(1.0, 2 * tail)
 
 
+def holm(p_values: Sequence[float]) -> list[float]:
+    """Holm-Bonferroni adjusted p-values, in the input order."""
+    order = sorted(range(len(p_values)), key=lambda i: p_values[i])
+    adjusted = [0.0] * len(p_values)
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(p_values) - rank) * p_values[i]))
+        adjusted[i] = running
+    return adjusted
+
+
 def _mean(values: Sequence[float]) -> float | None:
     return sum(values) / len(values) if values else None
 
@@ -291,14 +302,15 @@ def report(summaries: dict[str, dict[str, Any]], baseline: str = "s1") -> str:
     lines.append("")
     lines.append(f"n = {summaries[names[0]]['n']} answerable questions.")
     if baseline in summaries:
-        for name in names:
-            if name != baseline and summaries[name]["n"]:
-                c = compare(summaries[baseline], summaries[name])
-                lines.append(
-                    f"- {name} minus {baseline}: {c['difference']:+.3f} "
-                    f"(95% CI {c['ci95'][0]:+.3f} to {c['ci95'][1]:+.3f}; "
-                    f"McNemar p = {c['mcnemar_p']:.3f})"
-                )
+        others = [n for n in names if n != baseline and summaries[n]["n"]]
+        comparisons = [compare(summaries[baseline], summaries[n]) for n in others]
+        adjusted = holm([c["mcnemar_p"] for c in comparisons])
+        for name, c, p_holm in zip(others, comparisons, adjusted, strict=True):
+            lines.append(
+                f"- {name} minus {baseline}: {c['difference']:+.3f} "
+                f"(95% CI {c['ci95'][0]:+.3f} to {c['ci95'][1]:+.3f}; "
+                f"McNemar p = {c['mcnemar_p']:.3f}, Holm over {len(others)}: {p_holm:.3f})"
+            )
     points = {
         n: (s["cost_per_task_usd"], s["task_accuracy"])
         for n, s in summaries.items()

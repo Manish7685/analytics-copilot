@@ -1,5 +1,5 @@
 // The gateway's JSON (apps/gateway/src/copilot_gateway/runs.py).
-export type Strategy = 's1' | 's2' | 's3' | 's4'
+export type Strategy = 's1' | 's2' | 's3' | 's4' | 's5'
 
 export type Status =
   | 'running'

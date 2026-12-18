@@ -5,6 +5,7 @@ const NAMES: Record<string, string> = {
   docs: 'Searched the docs',
   generate: 'Wrote SQL',
   escalate: 'Asked Gemini',
+  repair: 'Fixed the SQL',
   validate: 'Checked SQL',
   execute: 'Ran the query',
   gate: 'Checked the result',
