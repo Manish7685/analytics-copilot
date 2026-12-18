@@ -33,8 +33,11 @@ def main() -> None:
             if f.suffix == ".jsonl":
                 lines = f.read_text(encoding="utf-8").splitlines()
                 (out / f.name).write_text(
-                    "\n".join(strip(x) for x in lines if x) + "\n", encoding="utf-8"
+                    "\n".join(strip(x) for x in lines if x) + "\n", encoding="utf-8", newline="\n"
                 )
+            elif f.suffix == ".json":
+                text = f.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n"
+                (out / f.name).write_text(text, encoding="utf-8", newline="\n")
             else:
                 shutil.copy2(f, out / f.name)
     print(f"wrote {DST}")

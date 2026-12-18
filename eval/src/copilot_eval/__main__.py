@@ -15,7 +15,7 @@ from copilot_supervisor.graph import Settings
 from copilot_supervisor.tools import McpTools
 from copilot_warehouse.db import connect_readonly
 
-from copilot_eval import ceiling
+from copilot_eval import agreement, ceiling
 from copilot_eval.draft import DocsSearch, draft_all
 from copilot_eval.evaluate import InfrastructureError, evaluate, load_runs
 from copilot_eval.gold import verify_gold
@@ -34,6 +34,7 @@ COMMANDS = (
     "tune",
     "score",
     "ceiling",
+    "agreement",
 )
 STRATEGIES = ("s1", "s2", "s3", "s4", "s5")
 
@@ -144,6 +145,22 @@ def _ceiling(args: argparse.Namespace) -> int:
     return 0
 
 
+def _agreement(args: argparse.Namespace) -> int:
+    folder = args.runs / args.split
+    summary_file = folder / "summary.json"
+    s5 = {r["id"]: r for r in load_runs(folder / "s5.jsonl")}
+    if not (s5 and summary_file.is_file()):
+        print(f"agreement needs s5 runs and a scored summary.json under {folder}")
+        return 1
+    summary = json.loads(summary_file.read_text(encoding="utf-8"))
+    result = agreement.analyse(summary["s1"]["correct"], s5)
+    text = agreement.report(result)
+    (folder / "agreement.json").write_text(agreement.dumps(result), encoding="utf-8", newline="\n")
+    (folder / "agreement.md").write_text(text, encoding="utf-8", newline="\n")
+    print(text)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -158,6 +175,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _score(args, items)
     if args.command == "ceiling":
         return _ceiling(args)
+    if args.command == "agreement":
+        return _agreement(args)
     if args.command == "verify":
         problems = verify_gold(connect_readonly(args.db), items)
         print("\n".join(problems) or f"{sum(bool(i.gold_sql) for i in items)} gold answers match")

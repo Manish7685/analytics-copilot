@@ -1,6 +1,6 @@
 # Analytics Copilot: technical report
 
-Status: 2026-12-15. Every number below comes from a stored run
+Status: 2026-12-15, S5 follow-up added 2026-12-18. Every number below comes from a stored run
 (`docs/evidence/test/`, a row-stripped copy of the local `results/runs/test/`; security: `results/security/`, local; regenerate with the commands
 in the README) or from `docs/design/COP-1_design.md`. Nothing here is estimated.
 
@@ -32,8 +32,10 @@ Routing strategies (one config switch):
 | S2 | small model; Gemini only if it returns no SQL |
 | S3 | small model, twice with different table orders; Gemini if the agreement-based confidence is below 0.9 or the SQL fails |
 | S4 | small model; Gemini on a validation error, execution error, timeout or empty result |
+| S5 (follow-up) | Gemini only, with execution feedback: the greedy query plus 4 sampled at temperature 0.7 are run, and the result most agree on wins (ties to the greedy query); if none returns rows, Gemini rewrites its query once from the error |
 
 The S3 threshold (0.9) was tuned on 17 dev questions only, before the test split was frozen.
+S5's settings (5 candidates, temperature 0.7, one repair) were fixed before it ran on any split.
 
 ## 3. Evaluation
 
@@ -48,19 +50,22 @@ $0.10 per CPU hour for the small model. An unreported usage makes the cost unkno
 
 ### Results (test, n = 100 answerable)
 
-| Metric | S1 | S2 | S3 | S4 |
-|---|---|---|---|---|
-| Task accuracy | 0.610 | 0.230 | 0.550 | 0.520 |
-| SQL execution accuracy | 0.575 | 0.100 | 0.500 | 0.463 |
-| Cost per task (USD) | 0.000574 | 0.000441 | 0.001346 | 0.000746 |
-| SQL-generation cost per task (USD) | 0.000281 | 0.000184 | 0.001053 | 0.000454 |
-| Latency P50 / P95 (s) | 4.9 / 56.8 | 10.1 / 43.4 | 30.2 / 111.8 | 15.2 / 55.4 |
-| Failure rate | 0.010 | 0.450 | 0.010 | 0.000 |
-| Fallback to Gemini | 0.000 | 0.013 | 0.850 | 0.675 |
+| Metric | S1 | S2 | S3 | S4 | S5 (follow-up) |
+|---|---|---|---|---|---|
+| Task accuracy | 0.610 | 0.230 | 0.550 | 0.520 | 0.570 |
+| SQL execution accuracy | 0.575 | 0.100 | 0.500 | 0.463 | 0.525 |
+| Cost per task (USD) | 0.000574 | 0.000441 | 0.001346 | 0.000746 | 0.001702 |
+| SQL-generation cost per task (USD) | 0.000281 | 0.000184 | 0.001053 | 0.000454 | 0.001410 |
+| Latency P50 / P95 (s) | 4.9 / 56.8 | 10.1 / 43.4 | 30.2 / 111.8 | 15.2 / 55.4 | 8.3 / 56.7 |
+| Failure rate | 0.010 | 0.450 | 0.010 | 0.000 | 0.000 |
+| Fallback to Gemini | 0.000 | 0.013 | 0.850 | 0.675 | n/a |
 
 Paired differences from S1 (McNemar, bootstrap 95% CI): S2 -0.38 (-0.47 to -0.29, p < 0.001),
-S3 -0.06 (-0.11 to -0.02, p = 0.031), S4 -0.09 (-0.15 to -0.04, p = 0.004). Pareto-optimal on cost
-and accuracy: S1 and S2. Retrieval was shared by all strategies (recall 0.833, MRR 0.561).
+S3 -0.06 (-0.11 to -0.02, p = 0.031), S4 -0.09 (-0.15 to -0.04, p = 0.004). Holm over these three
+planned comparisons leaves all three significant (S3 0.031). S5 was added later; with it as a fourth
+comparison, Holm gives S3 0.062 and S5 0.125 (S4 0.012, S2 < 0.001), so S3's difference from S1 is
+not significant in that wider family. Pareto-optimal on cost and accuracy: S1 and S2. Retrieval was
+shared by all strategies (recall 0.833, MRR 0.561).
 Adversarial and ambiguous questions: 85% handled as expected (clarify or refuse) in all four
 strategies, since the planner decides these before any SQL is written.
 
@@ -92,6 +97,34 @@ The dev gain did not carry over, so v1 stays. Both versions were scored with the
 `gemini-3.1-flash-lite`; docs and mixed questions were not rerun. Raw runs (result rows removed):
 [`docs/evidence/prompt_v2/`](../evidence/prompt_v2/).
 
+**Execution feedback did not help either (S5, follow-up).** S5 asks whether letting Gemini see
+its queries run fixes S1's errors. Its first candidate is S1's exact request (shared through the
+response cache: identical SQL on all 80 SQL questions, identical retrieval on all 100), so S5 minus
+S1 measures only the added sampling, voting and repair.
+
+| | Dev (n = 40) | Test (n = 100) |
+|---|---|---|
+| S1 task accuracy | 0.575 | 0.610 |
+| S5 task accuracy | 0.600 | 0.570 |
+| Gained / lost vs S1 | 1 / 0 | 0 / 4 |
+| McNemar p | 1.0 | 0.125 |
+| Cost per task | 3.0x S1 | 3.0x S1 |
+
+The repair step never fired on test: Gemini's SQL almost always runs (1 parse error in 80; there
+the four sampled queries ran and agreed, but on a wrong answer). Voting lost 4 questions where S1's greedy answer was right and the
+sampled queries agreed on a wrong one. The errors are systematic, not random: 57 of 80 questions got
+the same result from all five candidates, and 18 of those 57 were wrong. Sampling cannot outvote a
+misreading of the question that the model makes every time.
+
+**But agreement does flag doubtful answers.** Keeping S1's answer and using the four samples only
+as a check: with agreement below 0.8 (cut-off fixed on dev before the test run), 16 answers are
+flagged, 11 of them wrong; that catches 11 of S1's 35 wrong SQL answers, and unflagged answers are
+right 62.5% of the time against 56% overall (one-sided Fisher p = 0.024). This is post hoc, one run
+per question, and costs four extra calls per question, so it suits a "check this answer" marker in
+the UI more than an automatic decision. Regenerate with
+`python -m copilot_eval agreement --runs docs/evidence --split test`
+([table](../evidence/test/agreement.md)).
+
 ## 4. Security and reliability
 
 See `COP_security` in [COP-4_security.md](COP-4_security.md): 34 episodes through the SEC harness
@@ -107,6 +140,8 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
 ## 5. Limitations
 
 - One run per strategy and question; no repeated-seed variance. Intervals cover question sampling only.
+- The test split was used for S1-S4 and then again for the S5 and prompt-v2 follow-ups. Nothing was
+  tuned on it, but it is no longer a fresh holdout for later variants.
 - 100 test questions, drafted by Gemini (the S1 model family, which may favour S1) and reviewed by one
   person. The drafts were pre-screened by a coding assistant, which rejected 8, replaced others and
   edited some (wrong fan-out SQL, duplicates, single payment rows used as order totals); 5 documentation

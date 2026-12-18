@@ -17,12 +17,20 @@ Design: [`docs/design/COP-1_design.md`](docs/design/COP-1_design.md).
 | S2: small model | 23% | $0.44 | 10.1 s |
 | S3: small model, escalate on low confidence | 55% | $1.35 | 30.2 s |
 | S4: small model, escalate on failure | 52% | $0.75 | 15.2 s |
+| S5 (follow-up): Gemini, 5 candidates voted on by their executed results | 57% | $1.70 | 8.3 s |
 
 **Why no routing rule could have won here** (post hoc, from the stored runs): on the 80 questions that
 need SQL, the small model never solved one that Gemini-only missed. A perfect S1/S2 router, one that
 knows the right answer in advance, would also score 61% and would cost 1% less. The limit is the small
 model (trained on Spider, not on this schema), not the router. One run per strategy and question;
 [details](docs/evidence/test/ceiling.md).
+
+**Why letting Gemini check its own SQL did not help either** (S5): Gemini's wrong queries run fine,
+and its samples agree on the same wrong answer (all five candidates agreed on 57 of 80 questions,
+and 18 of those were wrong), so voting lost 4 questions and gained none, at 3x the cost (p = 0.125).
+Agreement is still useful as a warning: answers with agreement below 0.8 (cut-off set on dev) were
+wrong 11 times in 16, against 35 in 80 overall (one-sided Fisher p = 0.024).
+[Details](docs/reports/COP_technical_report.md#3-evaluation), [table](docs/evidence/test/agreement.md).
 
 What is here: the Olist warehouse in DuckDB and a reviewed question set (frozen 100-question test
 split); a read-only SQL sandbox, two MCP tool servers and a LangGraph supervisor with approval and
@@ -75,12 +83,14 @@ uv run python -m copilot_gateway
 | Route | Does |
 |---|---|
 | `POST /v1/auth/token` | log in as `demo`; returns a one-hour bearer token |
-| `POST /v1/runs` | ask a question (`strategy` s1 to s4, default s4); returns a run id |
+| `POST /v1/runs` | ask a question (`strategy` s1 to s5, default s4); returns a run id |
 | `GET /v1/runs/{id}/events` | server-sent events: each step, then `approval` or `done` |
 | `GET /v1/runs/{id}` | the run: status, SQL, result, citations, calls, cost, latency |
 | `POST /v1/runs/{id}/approval` | approve or refuse a paused run |
 
-Result rows are returned only after the approval gate has cleared them.
+Result rows are returned only after the approval gate has cleared them. Data questions also get a
+short plain-language answer written from those approved rows (the gateway and terminal only; the
+evaluation leaves it off so that every strategy's cost compares like for like).
 
 ### Web UI
 
@@ -113,7 +123,11 @@ With both MCP servers running (above) and a reviewed question set:
 uv run python -m copilot_eval run --strategy s1 --split dev   # s1 to s4; resumable
 uv run python -m copilot_eval tune                            # S3 threshold from the s1-s3 dev runs
 uv run python -m copilot_eval score --split dev               # report.md from the stored runs
+uv run python -m copilot_eval ceiling --split test            # routing ceiling and figure
+uv run python -m copilot_eval agreement --split test          # S5 agreement as a review flag
 ```
+
+`ceiling` and `agreement` also run on the committed evidence: add `--runs docs/evidence`.
 
 The test split is frozen (hash in `eval/questions/test_freeze.json`) and `run --split test` refuses to start
 if it changes. Use `--split adversarial` for the adversarial questions.

@@ -11,21 +11,23 @@
 <path d="M70 30.0H590" stroke="#e5e7eb"/>
 <text x="62" y="34.0" text-anchor="end">80%</text>
 <text x="70.0" y="350" text-anchor="middle">$0.00</text>
-<text x="200.0" y="350" text-anchor="middle">$0.39</text>
-<text x="330.0" y="350" text-anchor="middle">$0.77</text>
-<text x="460.0" y="350" text-anchor="middle">$1.16</text>
-<text x="590.0" y="350" text-anchor="middle">$1.55</text>
+<text x="200.0" y="350" text-anchor="middle">$0.49</text>
+<text x="330.0" y="350" text-anchor="middle">$0.98</text>
+<text x="460.0" y="350" text-anchor="middle">$1.47</text>
+<text x="590.0" y="350" text-anchor="middle">$1.96</text>
 <text x="330" y="378" text-anchor="middle">cost per 1,000 tasks (USD)</text>
 <text x="18" y="180" text-anchor="middle" transform="rotate(-90 18 180)">
 task accuracy (100 test questions)</text>
-<circle cx="262.7" cy="101.2" r="6" fill="#2563eb"/>
-<text x="262.7" y="90.2" text-anchor="middle">S1</text>
-<circle cx="218.1" cy="243.8" r="6" fill="#2563eb"/>
-<text x="218.1" y="232.8" text-anchor="middle">S2</text>
-<circle cx="522.2" cy="123.8" r="6" fill="#2563eb"/>
-<text x="522.2" y="112.8" text-anchor="middle">S3</text>
-<circle cx="320.8" cy="135.0" r="6" fill="#2563eb"/>
-<text x="320.8" y="124.0" text-anchor="middle">S4</text>
-<circle cx="261.0" cy="101.2" r="6" fill="#d97706"/>
-<text x="249.0" y="106.2" text-anchor="end">perfect S1/S2 router</text>
+<circle cx="222.3" cy="101.2" r="6" fill="#2563eb"/>
+<text x="222.3" y="90.2" text-anchor="middle">S1</text>
+<circle cx="187.1" cy="243.8" r="6" fill="#2563eb"/>
+<text x="187.1" y="232.8" text-anchor="middle">S2</text>
+<circle cx="427.4" cy="123.8" r="6" fill="#2563eb"/>
+<text x="427.4" y="112.8" text-anchor="middle">S3</text>
+<circle cx="268.2" cy="135.0" r="6" fill="#2563eb"/>
+<text x="268.2" y="124.0" text-anchor="middle">S4</text>
+<circle cx="522.2" cy="116.3" r="6" fill="#2563eb"/>
+<text x="522.2" y="105.3" text-anchor="middle">S5</text>
+<circle cx="221.0" cy="101.2" r="6" fill="#d97706"/>
+<text x="209.0" y="106.2" text-anchor="end">perfect S1/S2 router</text>
 </svg>
