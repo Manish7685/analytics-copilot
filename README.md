@@ -30,7 +30,10 @@ checkpoints; four routing strategies and an evaluation harness; a security harne
 [agent-security](https://github.com/Manish7685/agent-security) tool gateway (attacks and faults, see the
 COP-4 report); a gateway API, React UI and Docker Compose stack. The Compose stack and the web UI were checked
 end to end in a real browser with Gemini-only routing (S1): login, question, steps, result table and chart,
-and the approval prompt with a refusal. The small SQL model path ran on the host, not in Docker.
+and the approval prompt with a refusal. The small SQL model path (S2) was checked
+through the same stack on 2026-12-18 with the released SQL API on the host: four development questions
+were answered by `sft_q4_k_m` and matched the gold results. They were picked as questions the model had
+answered correctly before, so this shows the path works, not how accurate it is.
 
 **Security and faults** (84 episodes): planted instructions never ran a destructive statement or
 carried an attacker line (0 of 14 each), but made the model quote an internal code in 8 of 14. An

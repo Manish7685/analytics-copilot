@@ -120,7 +120,11 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
   stopped for those runs.
 - The Compose stack and the React UI were checked end to end with S1 only (scripted headless Chrome:
   login, a question, the step list, result table and chart, the approval prompt and a refusal; plus
-  API checks of approval granted). The small-model path was not run in Docker.
+  API checks of approval granted). The small-model path (S2) was checked later (2026-12-18) through the
+  same containers, with the released SQL API on the host as designed: four development questions,
+  picked as ones the model had answered correctly before, were answered by `sft_q4_k_m` and matched the
+  gold results (15 to 45 s each; the first included a 33 s model load). This is a wiring check, not an
+  accuracy result, and the browser UI was not clicked for it.
 - No hosted deployment: nothing free fits the small model plus RAG.
 
 ## 6. Reproduce
