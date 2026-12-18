@@ -27,11 +27,14 @@ def fisher_less(a: int, b: int, c: int, d: int) -> float:
     """One-sided Fisher exact p for [[a, b], [c, d]]: row 1 has as few or fewer in column 1."""
     row1, col1, n = a + b, a + c, a + b + c + d
     total = comb(n, col1)
-    return sum(
-        comb(row1, x) * comb(n - row1, col1 - x)
-        for x in range(0, a + 1)
-        if 0 <= col1 - x <= n - row1
-    ) / total
+    return (
+        sum(
+            comb(row1, x) * comb(n - row1, col1 - x)
+            for x in range(0, a + 1)
+            if 0 <= col1 - x <= n - row1
+        )
+        / total
+    )
 
 
 def analyse(
@@ -88,8 +91,9 @@ def report(result: Mapping[str, Any]) -> str:
         f"- Questions with SQL (data and mixed): {n}; S1 right (task): {result['s1_right']}.",
         f"- Flagged (agreement < {result['cut']}): {result['flagged']}, of which "
         f"{result['flagged_right']} were right; {caught} of S1's {wrong} wrong answers caught.",
-        f"- Not flagged: {result['kept']}, accuracy "
-        f"{result['kept_right'] / result['kept']:.3f}" if result["kept"] else "- Not flagged: 0",
+        f"- Not flagged: {result['kept']}, accuracy {result['kept_right'] / result['kept']:.3f}"
+        if result["kept"]
+        else "- Not flagged: 0",
         f"- Flagged answers are right less often: one-sided Fisher p = {p:.4f}."
         if p is not None
         else "- Fisher test not defined.",
