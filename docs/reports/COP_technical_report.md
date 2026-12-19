@@ -202,7 +202,10 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
   (2026-12-19, dev server, S2 and S4 selected in the UI) showed login, the step list, the escalation
   reason, the result table and the chart; the SQL model could not load for lack of memory, so both
   questions escalated to Gemini and the UI showed why. The one console error, a missing page icon,
-  was fixed.
+  was fixed. Rerun the same day with the model loaded: the small model wrote the SQL for both. Under
+  S2 its query failed to bind and the UI showed the error; under S4 it answered with a table and
+  chart, but counted customer records (SP 41,746) where Gemini counted unique customers (40,302), the
+  kind of runnable-but-wrong answer that failure-based escalation cannot catch. No console errors.
 - No hosted deployment: nothing free fits the small model plus RAG.
 
 ## 6. Reproduce
