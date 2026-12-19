@@ -15,7 +15,7 @@ from copilot_supervisor.graph import Settings
 from copilot_supervisor.tools import McpTools
 from copilot_warehouse.db import connect_readonly
 
-from copilot_eval import agreement, ceiling
+from copilot_eval import agreement, ceiling, synth
 from copilot_eval.draft import DocsSearch, draft_all
 from copilot_eval.evaluate import InfrastructureError, evaluate, load_runs
 from copilot_eval.gold import verify_gold
@@ -35,6 +35,8 @@ COMMANDS = (
     "score",
     "ceiling",
     "agreement",
+    "synth",
+    "synth-split",
 )
 STRATEGIES = ("s1", "s2", "s3", "s4", "s5")
 
@@ -54,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", choices=["dev", "test", "adversarial"], default="dev")
     parser.add_argument("--runs", type=Path, default=Path("results/runs"))
     parser.add_argument("--s3-threshold", type=float, help="default: the tuned value")
+    parser.add_argument("--synth-dir", type=Path, default=Path("var/templates"))
     return parser
 
 
@@ -161,6 +164,14 @@ def _agreement(args: argparse.Namespace) -> int:
     return 0
 
 
+def _synth(args: argparse.Namespace, items: list[QuestionItem]) -> int:
+    guard = synth.Guard(items)  # every evaluation question, whatever its review status
+    out = args.synth_dir / "candidates.jsonl"
+    verdicts = synth.generate(args.db, guard, out, synth.instances())
+    print(synth.summary(verdicts))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -177,6 +188,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _ceiling(args)
     if args.command == "agreement":
         return _agreement(args)
+    if args.command == "synth":
+        return _synth(args, items)
+    if args.command == "synth-split":
+        counts = synth.split_and_audit(args.synth_dir / "candidates.jsonl", args.synth_dir)
+        print(json.dumps(counts))
+        return 0
     if args.command == "verify":
         problems = verify_gold(connect_readonly(args.db), items)
         print("\n".join(problems) or f"{sum(bool(i.gold_sql) for i in items)} gold answers match")
