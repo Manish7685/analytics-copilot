@@ -1,5 +1,5 @@
 {
-  "purpose": "COP-6 design section 6: which test data questions a training template covers, judged on the question text only, before the adapted model existed or any score was seen",
+  "purpose": "COP-6 design section 6: which test questions with gold SQL (data and mixed) a training template covers, judged on the question text only, before the adapted model existed or any score was seen",
   "rule": "covered = some template's SQL has the same tables, joins, aggregation and grouping, allowing at most one simple WHERE filter added or removed; slot values and LIMIT ignored",
   "judged_at": "2026-12-19T11:21:34+00:00",
   "n_data_questions": 72,
@@ -77,6 +77,34 @@
     "test-dat-133",
     "test-dat-135",
     "test-dat-137",
-    "test-dat-138"
-  ]
+    "test-dat-138",
+    "test-mix-007",
+    "test-mix-010",
+    "test-mix-012",
+    "test-mix-014",
+    "test-mix-015",
+    "test-mix-018",
+    "test-mix-020",
+    "test-mix-021",
+    "test-mix-022",
+    "test-mix-023",
+    "test-mix-025",
+    "test-mix-026",
+    "test-mix-027",
+    "test-mix-028",
+    "test-mix-029",
+    "test-mix-030",
+    "test-mix-031",
+    "test-mix-032",
+    "test-mix-033",
+    "test-mix-034",
+    "test-mix-035",
+    "test-mix-036",
+    "test-mix-037",
+    "test-mix-038",
+    "test-mix-039",
+    "test-mix-040"
+  ],
+  "n_mixed_questions": 26,
+  "note": "mixed questions added the same day, still before any model build or score; closest was test-mix-031 (top_payment_month plus month formatting and top 5), judged not covered"
 }
