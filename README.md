@@ -32,6 +32,13 @@ Agreement is still useful as a warning: answers with agreement below 0.8 (cut-of
 wrong 11 times in 16, against 35 in 80 overall (one-sided Fisher p = 0.024).
 [Details](docs/reports/COP_technical_report.md#3-evaluation), [table](docs/evidence/test/agreement.md).
 
+**Fine-tuning the small model on Olist did not fix routing either** (COP-6): trained further on 1,299
+template-made Olist pairs (no LLM output), it solves 16% of the SQL questions instead of 10%
+(p = 0.27, not significant). Its SQL now runs more often but is still mostly wrong, so S4, which
+escalates only on failure, trusted it more and fell from 46% to 40%. A cascade needs a confidence
+signal that tracks correctness, and execution success is not one.
+[Details](docs/design/COP-6_olist_adaptation.md#9-results-2026-12-19), [table](docs/evidence/olist/comparison.md).
+
 What is here: the Olist warehouse in DuckDB and a reviewed question set (frozen 100-question test
 split); a read-only SQL sandbox, two MCP tool servers and a LangGraph supervisor with approval and
 checkpoints; four routing strategies and an evaluation harness; a security harness built on the

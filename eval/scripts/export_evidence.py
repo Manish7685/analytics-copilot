@@ -15,6 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC, DST = ROOT / "results" / "runs", ROOT / "docs" / "evidence"
 SPLITS = ("test", "adversarial")  # dev runs predate the scoring fixes: not evidence
+# COP-6: runs with the Olist-adapted small model (olist_q4_k_m); dev is kept because the
+# S3 threshold for these runs was tuned on it.
+OLIST_SRC, OLIST_DST = ROOT / "results" / "runs-olist", DST / "olist"
 
 
 def strip(line: str) -> str:
@@ -25,21 +28,30 @@ def strip(line: str) -> str:
     return json.dumps(rec, ensure_ascii=False)
 
 
+def copy_dir(src: Path, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    for f in src.iterdir():
+        if f.is_dir():
+            continue
+        if f.suffix == ".jsonl":
+            lines = f.read_text(encoding="utf-8").splitlines()
+            (out / f.name).write_text(
+                "\n".join(strip(x) for x in lines if x) + "\n", encoding="utf-8", newline="\n"
+            )
+        elif f.suffix == ".json":
+            text = f.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n"
+            (out / f.name).write_text(text, encoding="utf-8", newline="\n")
+        else:
+            shutil.copy2(f, out / f.name)
+
+
 def main() -> None:
     for split in SPLITS:
-        out = DST / split
-        out.mkdir(parents=True, exist_ok=True)
-        for f in (SRC / split).iterdir():
-            if f.suffix == ".jsonl":
-                lines = f.read_text(encoding="utf-8").splitlines()
-                (out / f.name).write_text(
-                    "\n".join(strip(x) for x in lines if x) + "\n", encoding="utf-8", newline="\n"
-                )
-            elif f.suffix == ".json":
-                text = f.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n"
-                (out / f.name).write_text(text, encoding="utf-8", newline="\n")
-            else:
-                shutil.copy2(f, out / f.name)
+        copy_dir(SRC / split, DST / split)
+    if OLIST_SRC.exists():
+        copy_dir(OLIST_SRC, OLIST_DST)
+        for split in ("dev", "test"):
+            copy_dir(OLIST_SRC / split, OLIST_DST / split)
     print(f"wrote {DST}")
 
 

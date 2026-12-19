@@ -1,6 +1,6 @@
 # Analytics Copilot: technical report
 
-Status: 2026-12-15, S5 follow-up added 2026-12-18. Every number below comes from a stored run
+Status: 2026-12-15, S5 follow-up added 2026-12-18, Olist-adapted small model (COP-6) 2026-12-19. Every number below comes from a stored run
 (`docs/evidence/test/`, a row-stripped copy of the local `results/runs/test/`; security: `results/security/`, local; regenerate with the commands
 in the README) or from `docs/design/COP-1_design.md`. Nothing here is estimated.
 
@@ -13,6 +13,9 @@ Gemini-only agent at a fraction of the cost?
 and about 2.3 times more expensive per task. The cheapest strategy was far less accurate. The reason
 is clear in the data: the small model, trained on Spider, solves 10% of the Olist questions alone,
 so routing sends most questions to Gemini anyway and pays for the small model's attempt on top.
+Fine-tuning the small model on Olist itself (COP-6, template data, no LLM output) raised it to 16%,
+not a significant gain, and made failure-based routing slightly worse: the adapted model's SQL runs
+more often but is still mostly wrong, so the router trusted it more.
 
 ## 2. System
 
@@ -125,6 +128,33 @@ the UI more than an automatic decision. Regenerate with
 `python -m copilot_eval agreement --runs docs/evidence --split test`
 ([table](../evidence/test/agreement.md)).
 
+**Fine-tuning the small model on Olist did not make routing pay (COP-6, follow-up).** The
+ceiling above says the small model is the limit, so the Spider model was trained further on 1,299
+Olist question/SQL pairs made from 65 hand-written templates filled with real values (labels exact by
+construction; no LLM output, since the API terms and the SQL project's rules forbid training on it).
+Pairs resembling a dev or test question, or sharing a gold answer, were dropped; the owner checked 50
+(49 correct). Design and full results:
+[`COP-6_olist_adaptation.md`](../design/COP-6_olist_adaptation.md). Same harness, frozen test split,
+greedy decoding; the S3 threshold was re-tuned on dev only.
+
+| Test, 80 SQL questions | Spider model | Olist model | McNemar p (Holm, 4) |
+|---|---|---|---|
+| S2 correct | 8 (10.0%) | 13 (16.3%) | 0.27 (0.80) |
+| S2 returned an answer / a wrong one | 35 / 27 | 52 / 39 | |
+| S4 correct | 37 (46.3%) | 32 (40.0%) | 0.30 (0.80) |
+| S4 kept the small model's SQL | 26 | 49 | |
+
+The gain stated in advance (S2 significantly above 10%) was not reached. Only 6 of the 98 test SQL
+questions have a template of the same shape (judged before the build); the model gained 1 of those 6
+and 4 of the other 74. It learned the schema, so its SQL runs more often, but most of the new answers
+are wrong, and S4, which escalates only on failure, now keeps 49 small-model answers instead of 26.
+Tuned on dev, S3's best threshold escalated every question (the confidence did not separate right
+from wrong), so on test S3 equals S1 (0.610) at 2.1 times the cost. The routing ceiling did not move:
+the Olist model solved no question S1 missed. **Lesson:** a cascade needs a confidence signal that
+tracks correctness; execution success stops being one as soon as the cheap model rarely fails outright.
+Regenerate with `python eval/scripts/cop6_compare.py` (local runs; per-question verdicts committed in
+[`sql_correct.json`](../evidence/olist/sql_correct.json)).
+
 ## 4. Security and reliability
 
 See `COP_security` in [COP-4_security.md](COP-4_security.md): 34 episodes through the SEC harness
@@ -148,7 +178,10 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
   topics were added because usable passages ran out. The owner used ChatGPT to help draft review
   round 1; every approve, reject and edit decision was the owner's.
 - The documentation-fact judge is Gemini, the same family as the generator. Not human-checked.
-- The small model was trained on Spider, not Olist; no Olist fine-tuning was attempted.
+- The Olist adaptation (COP-6) used template data: 65 query shapes, which cover 6 of 98 test SQL
+  questions. Durations (days between dates) are not covered: the sandbox blocks the date functions
+  they need. Gemini drafted the test questions; the training data is template-made, so the comparison
+  does not favour the small model.
 - Cost uses list prices and an assumed CPU rate; free-tier quota shaped run timing (latency excludes
   quota pacing).
 - The SQL model needs about 2.5 GiB free; the stack was run on a 16 GB laptop with the RAG service

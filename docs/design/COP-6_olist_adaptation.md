@@ -5,6 +5,7 @@ owner: "yes proceed"). The first draft generated training pairs with Gemini; tha
 before any training because it conflicts with the SQL project's rule that API outputs are never
 training data, and with the Gemini API terms ("You may not use the Services to develop models
 that compete with the Services", effective 2026-03-23). No Gemini output is used below.
+Completed 2026-12-19; results in section 9.
 
 ## 1. Why
 
@@ -125,3 +126,43 @@ quota is used only for the S3 and S4 reruns (escalated questions) and the docs j
 
 1. Audit 50 sampled pairs in `var/templates/audit.csv` (about 20 minutes).
 2. Run the Colab notebook `text-to-sql/notebooks/sql7_olist.ipynb` (under an hour of T4 time).
+
+## 9. Results (2026-12-19)
+
+**Done.** Owner audit: 49 of 50 sampled pairs correct (98%). The one "no" is an ambiguous wording
+("item prices of 2018 orders fulfilled by MG sellers": all items of those orders, or only the MG
+sellers' items); it is reported, not fixed. Colab training: one session, 164 steps, 16 minutes,
+peak 1.5 GiB; validation loss 0.0171, 0.0057, 0.0039, 0.0032 at steps 41 to 164, so step 164 was
+used (rule fixed before training). The near-zero loss shows the templates were learned, not that
+real questions were. GGUF: `olist_q4_k_m`, Q4_K_M, sha256 `b9cb6715…`, built with the SQL-5
+tooling unchanged. The merge ran with a 6.0 GiB free-RAM gate instead of 8.0 (owner exception for
+this build). Colab trained on its own GPU merge of the Spider model; the GGUF uses the laptop's CPU
+merge (rounding-level differences, as in E38).
+
+**Test, 80 questions with gold SQL** ([table](../evidence/olist/comparison.md)):
+
+| | Spider model | Olist model |
+|---|---|---|
+| S2 correct | 8 (10.0%) | 13 (16.3%) |
+| S2 returned an answer | 35 | 52 |
+| S2 returned a wrong answer | 27 | 39 |
+| S4 correct | 37 (46.3%) | 32 (40.0%) |
+| S4 kept the small model's SQL | 26 | 49 |
+
+- **Primary measure not met.** S2 +6.3 points (95% CI -2.5 to +15.0; 9 gained, 4 lost; McNemar
+  p = 0.27, Holm over the four COP-6 comparisons 0.80). Covered questions: 1 to 2 of 6; not
+  covered: 7 to 11 of 74.
+- **S4 got worse** (-6.3 points, p = 0.30, not significant). The adapted model writes SQL that runs
+  far more often (52 against 35), but most of the extra answers are wrong, and S4 escalates only on
+  failure, so it now keeps 49 small-model answers instead of 26.
+- **S3 collapsed to S1.** Tuned on dev, the best threshold was 1.01: escalate every question. On dev
+  the small model's agreement-based confidence did not separate right from wrong answers. On test, S3
+  equals S1 in accuracy (0.610) at 2.1 times the cost.
+- **Routing ceiling unchanged:** the Olist model solved no question that S1 missed (data: 10 both
+  right, 31 only S1, 0 only S2), so a perfect router still scores 0.610.
+- Dev (40): S2 SQL 8 of 32 against 6 of 32 before; S1 18 of 32.
+
+**Reading.** Template training taught the schema (more SQL runs) but not the question shapes on the
+test set (only 6 of 98 covered). That made the cascade worse: execution success is not a usable
+confidence signal once the small model rarely fails outright. A router needs a signal that tracks
+correctness, and neither signal tried here (agreement, execution) does.

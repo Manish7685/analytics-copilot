@@ -1,0 +1,31 @@
+{
+  "threshold": 1.01,
+  "questions": 17,
+  "candidates": [
+    {
+      "threshold": 0.0,
+      "correct": 8,
+      "escalated": 0
+    },
+    {
+      "threshold": 0.4,
+      "correct": 9,
+      "escalated": 2
+    },
+    {
+      "threshold": 0.9,
+      "correct": 10,
+      "escalated": 4
+    },
+    {
+      "threshold": 1.0,
+      "correct": 12,
+      "escalated": 8
+    },
+    {
+      "threshold": 1.01,
+      "correct": 13,
+      "escalated": 17
+    }
+  ]
+}
