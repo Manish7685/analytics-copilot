@@ -169,8 +169,8 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
 
 ## 5. Limitations
 
-- Run-to-run variation was checked after the fact (2026-12-19): S1 was run twice more and S3 once
-  more in full (plus 20 questions of a second repeat), each with fresh Gemini calls. Every SQL query
+- Run-to-run variation was checked after the fact (2026-12-19): S1 and S3 were each run twice
+  more, with fresh Gemini calls. Every SQL query
   and every small-model or Gemini choice repeated exactly, and task accuracy was identical (S1 61,
   S3 55 in every run); the only differences were two answers listing the same rows in another order.
   So the S3-S1 gap is not a sampling accident of one run; the intervals, which cover question

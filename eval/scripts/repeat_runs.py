@@ -64,8 +64,7 @@ def main() -> None:
         "A decision counts as different when the status, generator, SQL, answer text or citations "
         "differ. Every SQL query and generator choice repeated exactly; the only differences seen "
         "were two mixed answers (test-mix-027, test-mix-036) listing the same rows in another "
-        "order, because their queries have no ORDER BY. Repeat 2 of S3 stopped at 20 questions "
-        "when the laptop ran out of memory.",
+        "order, because their queries have no ORDER BY.",
     ]
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(lines))

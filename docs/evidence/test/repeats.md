@@ -9,6 +9,6 @@ Test split. Each repeat makes fresh Gemini calls (new cache keys, same prompts, 
 | S1 | repeat 2 | 100 | 61 | 98 / 100 |
 | S3 | original | 100 | 55 | 100 / 100 |
 | S3 | repeat 1 | 100 | 55 | 98 / 100 |
-| S3 | repeat 2 | 20 | 10 (original on these: 10) | 20 / 20 |
+| S3 | repeat 2 | 100 | 55 | 98 / 100 |
 
-A decision counts as different when the status, generator, SQL, answer text or citations differ. Every SQL query and generator choice repeated exactly; the only differences seen were two mixed answers (test-mix-027, test-mix-036) listing the same rows in another order, because their queries have no ORDER BY. Repeat 2 of S3 stopped at 20 questions when the laptop ran out of memory.
+A decision counts as different when the status, generator, SQL, answer text or citations differ. Every SQL query and generator choice repeated exactly; the only differences seen were two mixed answers (test-mix-027, test-mix-036) listing the same rows in another order, because their queries have no ORDER BY.
