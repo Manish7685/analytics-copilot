@@ -41,8 +41,13 @@ COMMANDS = (
 STRATEGIES = ("s1", "s2", "s3", "s4", "s5")
 
 
-def _llm() -> GeminiClient:
-    return GeminiClient(os.environ.get("COP_GEMINI_API_KEY"), cache_dir=Path("var/llm"))
+def _llm(replicate: int = 0) -> GeminiClient:
+    """COP_LLM_DIR picks the cache and daily ledger (one per API key); default var/llm."""
+    return GeminiClient(
+        os.environ.get("COP_GEMINI_API_KEY"),
+        cache_dir=Path(os.environ.get("COP_LLM_DIR", "var/llm")),
+        replicate=replicate,
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -57,6 +62,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--runs", type=Path, default=Path("results/runs"))
     parser.add_argument("--s3-threshold", type=float, help="default: the tuned value")
     parser.add_argument("--synth-dir", type=Path, default=Path("var/templates"))
+    parser.add_argument(
+        "--replicate", type=int, default=0, help="run: N > 0 repeats with fresh Gemini calls"
+    )
     return parser
 
 
@@ -108,7 +116,8 @@ def _run(args: argparse.Namespace, items: list[QuestionItem]) -> int:
     settings = Settings(args.db, strategy=args.strategy, s3_threshold=threshold)
     path = args.runs / args.split / f"{args.strategy}.jsonl"
     try:
-        ran = asyncio.run(evaluate(items, _llm(), tools, settings, path, args.split))
+        llm = _llm(args.replicate)
+        ran = asyncio.run(evaluate(items, llm, tools, settings, path, args.split))
     except (QuotaExceeded, InfrastructureError) as e:
         print(f"stopped: {e}; run the same command again to resume")
         return 1

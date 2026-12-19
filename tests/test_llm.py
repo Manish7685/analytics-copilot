@@ -57,6 +57,15 @@ def test_samples_are_cached_apart_and_greedy_keys_are_unchanged(tmp_path: Path) 
     assert draws == ["one", "two", "one"] and models.calls == 3
 
 
+def test_replicates_get_fresh_calls_and_the_default_still_replays(tmp_path: Path) -> None:
+    models = FakeModels(response("run 0"), response("run 1"), response("run 2"))
+    assert client(tmp_path, models).complete("q").text == "run 0"
+    assert client(tmp_path, models, replicate=1).complete("q").text == "run 1"
+    assert client(tmp_path, models, replicate=2).complete("q").text == "run 2"
+    assert client(tmp_path, models, replicate=1).complete("q").text == "run 1"  # resumes
+    assert client(tmp_path, models).complete("q").text == "run 0" and models.calls == 3
+
+
 def test_retries_then_succeeds_and_counts_every_attempt(tmp_path: Path) -> None:
     models = FakeModels(api_error(429), api_error(503), response())
     assert client(tmp_path, models).complete("q").text == "ok"

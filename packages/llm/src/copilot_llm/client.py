@@ -78,7 +78,9 @@ class GeminiClient:
         max_attempts: int = 4,
         models: Models | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        replicate: int = 0,
     ) -> None:
+        """``replicate`` > 0 gives every request a fresh cache key: an independent repeat run."""
         if models is None:
             if not api_key:
                 raise LLMError("no Gemini API key: set COP_GEMINI_API_KEY")
@@ -88,6 +90,7 @@ class GeminiClient:
         self.cache_dir = cache_dir
         self.daily_cap = daily_cap
         self.max_attempts = max_attempts
+        self.replicate = replicate
         self._models = models
         self._interval = 60.0 / rpm
         self._sleep = sleep
@@ -107,6 +110,8 @@ class GeminiClient:
         }  # fmt: skip
         if temperature or sample:  # absent at the defaults, so earlier cache entries still match
             request |= {"temperature": temperature, "sample": sample}
+        if self.replicate:  # likewise absent by default
+            request["replicate"] = self.replicate
         key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         path = self.cache_dir / f"{key}.json"
         if path.is_file():
