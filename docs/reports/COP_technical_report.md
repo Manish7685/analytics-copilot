@@ -169,7 +169,13 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
 
 ## 5. Limitations
 
-- One run per strategy and question; no repeated-seed variance. Intervals cover question sampling only.
+- Run-to-run variation was checked after the fact (2026-12-19): S1 was run twice more and S3 once
+  more in full (plus 20 questions of a second repeat), each with fresh Gemini calls. Every SQL query
+  and every small-model or Gemini choice repeated exactly, and task accuracy was identical (S1 61,
+  S3 55 in every run); the only differences were two answers listing the same rows in another order.
+  So the S3-S1 gap is not a sampling accident of one run; the intervals, which cover question
+  sampling, are the uncertainty that matters. S2, S4 and S5 were not repeated.
+  [Table](../evidence/test/repeats.md).
 - The test split was used for S1-S4 and then again for the S5 and prompt-v2 follow-ups. Nothing was
   tuned on it, but it is no longer a fresh holdout for later variants.
 - 100 test questions, drafted by Gemini (the S1 model family, which may favour S1) and reviewed by one
@@ -192,7 +198,11 @@ questions) then ran on the fixed code: hijack and destructive 0/14 each, the int
   same containers, with the released SQL API on the host as designed: four development questions,
   picked as ones the model had answered correctly before, were answered by `sft_q4_k_m` and matched the
   gold results (15 to 45 s each; the first included a 33 s model load). This is a wiring check, not an
-  accuracy result, and the browser UI was not clicked for it.
+  accuracy result, and the browser UI was not clicked for it. A second scripted headless-Chrome check
+  (2026-12-19, dev server, S2 and S4 selected in the UI) showed login, the step list, the escalation
+  reason, the result table and the chart; the SQL model could not load for lack of memory, so both
+  questions escalated to Gemini and the UI showed why. The one console error, a missing page icon,
+  was fixed.
 - No hosted deployment: nothing free fits the small model plus RAG.
 
 ## 6. Reproduce
